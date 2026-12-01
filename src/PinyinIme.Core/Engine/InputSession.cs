@@ -39,7 +39,7 @@ public sealed class InputSession
 
     public string PendingCommittedText => _pendingCommittedText;
 
-    public UserSettings Settings => _settings;
+    public UserSettings Settings => _settings.Clone();
 
     public InputSession(
         CandidateEngine candidateEngine,
@@ -172,7 +172,8 @@ public sealed class InputSession
                     SimplifiedText: candidate.SimplifiedText,
                     ConsumedRawPrefix: consumedRawSlice,
                     PinyinPlain: candidate.PinyinPlain,
-                    RemainingRawLengthAtCommit: remainingRaw.Length));
+                    RemainingRawLengthAtCommit: remainingRaw.Length,
+                    IsCustomWord: candidate.Kind == MatchKind.CustomWord));
 
                 _pendingCommittedText += candidate.DisplayText;
                 _rawPinyin = remainingRaw;
@@ -234,6 +235,7 @@ public sealed class InputSession
     /// </summary>
     public InputResult CancelComposition()
     {
+        _shiftTapEligible = false;
         ClearCompositionState();
         return BuildIdleResult(handled: true, commitText: null, stateFlagsChanged: false);
     }
@@ -367,6 +369,8 @@ public sealed class InputSession
 
     private InputResult ToggleLanguageModeInternal(bool handled)
     {
+        _shiftTapEligible = false;
+
         string? flushedText = null;
         if (LanguageMode == InputLanguageMode.Chinese && IsComposing)
         {
@@ -647,6 +651,12 @@ public sealed class InputSession
         }
 
         var items = new List<(string Phrase, string PinyinPlain)>(_partialStack.Count + 2);
+        var finalIsCustomWord = finalCandidate.Kind == MatchKind.CustomWord;
+        var finalCanLearn = !finalIsCustomWord
+            && !string.IsNullOrWhiteSpace(finalCandidate.SimplifiedText)
+            && !string.IsNullOrWhiteSpace(finalCandidate.PinyinPlain)
+            && (finalCandidate.Kind != MatchKind.ViterbiSentence
+                || CountRunes(finalCandidate.SimplifiedText) <= MaxLearnedAssembledPhraseRunes);
 
         if (_partialStack.Count > 0)
         {
@@ -656,11 +666,16 @@ public sealed class InputSession
 
             var fullSimpBuilder = new StringBuilder();
             var fullPinyinParts = new List<string>(chronological.Length + 1);
+            var anyCustomWord = finalIsCustomWord;
 
             for (var i = 0; i < chronological.Length; i++)
             {
                 var step = chronological[i];
-                if (!string.IsNullOrWhiteSpace(step.SimplifiedText) && !string.IsNullOrWhiteSpace(step.PinyinPlain))
+                if (step.IsCustomWord)
+                {
+                    anyCustomWord = true;
+                }
+                else if (!string.IsNullOrWhiteSpace(step.SimplifiedText) && !string.IsNullOrWhiteSpace(step.PinyinPlain))
                 {
                     items.Add((step.SimplifiedText, step.PinyinPlain));
                 }
@@ -672,7 +687,7 @@ public sealed class InputSession
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(finalCandidate.SimplifiedText) && !string.IsNullOrWhiteSpace(finalCandidate.PinyinPlain))
+            if (finalCanLearn)
             {
                 items.Add((finalCandidate.SimplifiedText, finalCandidate.PinyinPlain));
             }
@@ -685,14 +700,15 @@ public sealed class InputSession
 
             var assembledSimplified = fullSimpBuilder.ToString();
             var assembledPinyin = string.Join(' ', fullPinyinParts);
-            if (!string.IsNullOrWhiteSpace(assembledSimplified)
+            if (!anyCustomWord
+                && !string.IsNullOrWhiteSpace(assembledSimplified)
                 && !string.IsNullOrWhiteSpace(assembledPinyin)
                 && CountRunes(assembledSimplified) <= MaxLearnedAssembledPhraseRunes)
             {
                 items.Add((assembledSimplified, assembledPinyin));
             }
         }
-        else if (!string.IsNullOrWhiteSpace(finalCandidate.SimplifiedText) && !string.IsNullOrWhiteSpace(finalCandidate.PinyinPlain))
+        else if (finalCanLearn)
         {
             items.Add((finalCandidate.SimplifiedText, finalCandidate.PinyinPlain));
         }
@@ -820,7 +836,9 @@ public sealed class InputSession
     }
 
     private InputResult PassThrough()
-        => InputResult.PassThrough(LanguageMode, _settings.ScriptMode, _settings.DisplayMode, _settings.ChinesePunctuation);
+        => IsComposing
+            ? BuildComposingResult(handled: false, stateFlagsChanged: false)
+            : InputResult.PassThrough(LanguageMode, _settings.ScriptMode, _settings.DisplayMode, _settings.ChinesePunctuation);
 
     private InputResult BuildIdleResult(
         bool handled,
@@ -920,5 +938,6 @@ public sealed class InputSession
         string SimplifiedText,
         string ConsumedRawPrefix,
         string PinyinPlain,
-        int RemainingRawLengthAtCommit);
+        int RemainingRawLengthAtCommit,
+        bool IsCustomWord);
 }

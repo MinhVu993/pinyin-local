@@ -14,15 +14,15 @@ public sealed class SentenceBuilder
     private const int MaxSpanLength = 6;
     private const int MaxMeaningLength = 45;
 
-    // Approximate log10 total corpus count (sum of dictionary frequencies ~ 7.4e9 -> log10 ~ 9.87).
-    // Subtracting a fixed per-segment penalty turns each edge weight into an unigram log-probability,
-    // which naturally rewards cohesive multi-character phrases over fragmented single characters
-    // while still protecting high-frequency characters from being swallowed by rare phrases.
-    // CustomWordDpScore stays strictly below SegmentPenalty so custom-word DP weights remain negative
-    // (a 2-syllable custom word at ~-0.5 always beats splitting into two 1-syllable custom words at ~-1.0)
-    // while still ranking above standard dictionary entries (~-1.61 max).
-    private const double SegmentPenalty = 9.5;
-    private const double CustomWordDpScore = 9.0;
+    // Approximate log10 total corpus count (sum of dictionary frequencies ~ 7.4e9 -> log10 ~ 9.87)
+    // with headroom so dampened user_freq boosts never turn non-custom edge weights positive.
+    // Non-custom DP weights are clamped <= MaxNonCustomDpWeight (-1.0), while custom words sit
+    // strictly above them at CustomWordDpWeight (-0.5) and remain negative so longer multi-syllable
+    // custom words always beat splitting into shorter custom words.
+    private const double SegmentPenalty = 10.5;
+    private const double UserBoostDpFactor = 0.35;
+    private const double MaxNonCustomDpWeight = -1.0;
+    private const double CustomWordDpWeight = -0.5;
     private const double CustomWordQualityScore = 7.5;
 
     private readonly IDictionaryRepository _dictionary;
@@ -140,13 +140,11 @@ public sealed class SentenceBuilder
         var toneParts = new List<string>(segments.Count);
         var hanVietParts = new List<string>(segments.Count);
         var hasAnyHanViet = false;
-        var weightedQualitySum = 0.0;
 
         var syllableOffset = 0;
         foreach (var seg in segments)
         {
             textBuilder.Append(seg.SimplifiedText);
-            weightedQualitySum += seg.QualityScore * seg.SpanLen;
 
             var segTone = !string.IsNullOrWhiteSpace(seg.PinyinTone)
                 ? seg.PinyinTone
@@ -178,7 +176,17 @@ public sealed class SentenceBuilder
         var hanViet = hasAnyHanViet ? string.Join(' ', hanVietParts) : string.Empty;
         var meaningVi = BuildConciseMeaning(segments);
 
-        var finalScore = (weightedQualitySum / n) + CandidateEngine.ViterbiSentenceBonus;
+        var totalChars = 0;
+        for (var i = 0; i < n; i++)
+        {
+            totalChars += tokens[i].Length;
+        }
+
+        // Derive the sentence score directly from the Viterbi joint log-probability normalized by
+        // input character length (invariant across competing segmentation paths like "tian qi" vs
+        // "ti an qi"), shifted back onto the unigram log10 scale via SegmentPenalty.
+        var normalizedDp = dpScore[n] * (3.0 / Math.Max(1, totalChars));
+        var finalScore = Math.Max(0.0, SegmentPenalty + normalizedDp) + CandidateEngine.ViterbiSentenceBonus;
         if (enableLearning)
         {
             var wholeFreqs = GetFrequenciesCached(fullPinyin, freqCache);
@@ -209,9 +217,8 @@ public sealed class SentenceBuilder
         long nowUtc,
         Dictionary<string, IReadOnlyDictionary<string, UserFreqEntry>>? freqCache)
     {
-        SpanEdge? best = null;
-
-        // 1. User custom words for this span take precedence within the DAG.
+        // 1. User custom words for this span always win decisively with a negative DP weight
+        //    strictly above all non-custom edges (never overwritten by dictionary/user_freq).
         var customWords = _userLexicon.GetCustomWordsByPinyin(spanPinyin);
         if (customWords.Count > 0)
         {
@@ -225,30 +232,38 @@ public sealed class SentenceBuilder
             }
 
             var priorityTieBreaker = Math.Clamp(topCustom.Priority, -900, 1_000_000) * 1e-7;
-            best = new SpanEdge(
+            return new SpanEdge(
                 SimplifiedText: topCustom.Phrase,
                 PinyinTone: SynthesizePinyinTone(topCustom.Phrase, syllables, startIndex, spanLen),
                 HanViet: topCustom.HanViet,
                 MeaningVi: topCustom.MeaningVi,
                 SpanLen: spanLen,
-                DpWeight: (CustomWordDpScore + priorityTieBreaker) - SegmentPenalty,
+                DpWeight: CustomWordDpWeight + priorityTieBreaker,
                 QualityScore: CustomWordQualityScore);
         }
 
+        SpanEdge? best = null;
         IReadOnlyDictionary<string, UserFreqEntry>? userFreqs = enableLearning
             ? GetFrequenciesCached(spanPinyin, freqCache)
             : null;
+        var hasUserFreqs = userFreqs is { Count: > 0 };
 
-        // 2. Dictionary phrase entries (uses default limit 50 to share DictionaryRepository's LRU cache).
+        // 2. Dictionary phrase entries (frequency-sorted; uses default limit 50 to share LRU cache).
+        //    When userFreqs is empty, only index 0 can win; otherwise check index 0 + user-boosted rows.
         var entries = _dictionary.QueryByPinyin(spanPinyin);
-        for (var i = 0; i < entries.Count; i++)
+        var entryLimit = hasUserFreqs ? entries.Count : Math.Min(1, entries.Count);
+        for (var i = 0; i < entryLimit; i++)
         {
             var entry = entries[i];
-            var (userCount, lastUsedUtc) = LookupUserFreq(userFreqs, entry.Simplified);
-            var quality = CandidateEngine.ComputeScore(entry.Freq, userCount, lastUsedUtc, nowUtc, matchTypeBonus: 0.0);
-            var dpWeight = quality - SegmentPenalty;
+            if (i > 0 && !userFreqs!.ContainsKey(entry.Simplified))
+            {
+                continue;
+            }
 
-            if (best is null || dpWeight > best.DpWeight)
+            var (userCount, lastUsedUtc) = LookupUserFreq(userFreqs, entry.Simplified);
+            var (dpWeight, quality) = ComputeNonCustomScores(entry.Freq, userCount, lastUsedUtc, nowUtc);
+
+            if (IsBetterEdge(dpWeight, quality, best))
             {
                 best = new SpanEdge(
                     SimplifiedText: entry.Simplified,
@@ -261,18 +276,23 @@ public sealed class SentenceBuilder
             }
         }
 
-        // 3. Single-character readings (preloaded in RAM) ensure full coverage for length-1 spans.
+        // 3. Single-character readings (preloaded in RAM, frequency-sorted) for length-1 spans.
         if (spanLen == 1)
         {
             var chars = _dictionary.GetCharReadings(spanPinyin);
-            for (var i = 0; i < chars.Count; i++)
+            var charLimit = hasUserFreqs ? chars.Count : Math.Min(1, chars.Count);
+            for (var i = 0; i < charLimit; i++)
             {
                 var cr = chars[i];
-                var (userCount, lastUsedUtc) = LookupUserFreq(userFreqs, cr.Char);
-                var quality = CandidateEngine.ComputeScore(cr.Freq, userCount, lastUsedUtc, nowUtc, matchTypeBonus: 0.0);
-                var dpWeight = quality - SegmentPenalty;
+                if (i > 0 && !userFreqs!.ContainsKey(cr.Char))
+                {
+                    continue;
+                }
 
-                if (best is null || dpWeight > best.DpWeight)
+                var (userCount, lastUsedUtc) = LookupUserFreq(userFreqs, cr.Char);
+                var (dpWeight, quality) = ComputeNonCustomScores(cr.Freq, userCount, lastUsedUtc, nowUtc);
+
+                if (IsBetterEdge(dpWeight, quality, best))
                 {
                     best = new SpanEdge(
                         SimplifiedText: cr.Char,
@@ -287,24 +307,18 @@ public sealed class SentenceBuilder
         }
 
         // 4. Learned user_freq phrases not present in static entries (or beating lower-freq entries)
-        if (userFreqs is not null && userFreqs.Count > 0)
+        if (hasUserFreqs)
         {
-            foreach (var entry in userFreqs.Values)
+            foreach (var entry in userFreqs!.Values)
             {
                 if (entry.UseCount <= 0 || string.IsNullOrWhiteSpace(entry.Phrase))
                 {
                     continue;
                 }
 
-                var quality = CandidateEngine.ComputeScore(
-                    baseFreq: 0,
-                    entry.UseCount,
-                    entry.LastUsedUtc,
-                    nowUtc,
-                    matchTypeBonus: 0.0);
-                var dpWeight = quality - SegmentPenalty;
+                var (dpWeight, quality) = ComputeNonCustomScores(baseFreq: 0, entry.UseCount, entry.LastUsedUtc, nowUtc);
 
-                if (best is null || dpWeight > best.DpWeight)
+                if (IsBetterEdge(dpWeight, quality, best))
                 {
                     best = new SpanEdge(
                         SimplifiedText: entry.Phrase,
@@ -319,6 +333,30 @@ public sealed class SentenceBuilder
         }
 
         return best;
+    }
+
+    private static (double DpWeight, double QualityScore) ComputeNonCustomScores(
+        int baseFreq,
+        int userCount,
+        long lastUsedUtc,
+        long nowUtc)
+    {
+        var baseScore = Math.Log10(Math.Max(0, baseFreq) + 10.0);
+        var userBoost = CandidateEngine.ComputeUserBoost(userCount, lastUsedUtc, nowUtc);
+        var quality = baseScore + userBoost;
+        var dpWeight = Math.Min((baseScore + UserBoostDpFactor * userBoost) - SegmentPenalty, MaxNonCustomDpWeight);
+        return (dpWeight, quality);
+    }
+
+    private static bool IsBetterEdge(double dpWeight, double qualityScore, SpanEdge? currentBest)
+    {
+        if (currentBest is null)
+        {
+            return true;
+        }
+
+        var dpCmp = dpWeight.CompareTo(currentBest.DpWeight);
+        return dpCmp != 0 ? dpCmp > 0 : qualityScore > currentBest.QualityScore;
     }
 
     private IReadOnlyDictionary<string, UserFreqEntry> GetFrequenciesCached(

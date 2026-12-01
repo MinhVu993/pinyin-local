@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using PinyinIme.Core.Engine;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Pinyin;
@@ -442,5 +443,128 @@ public sealed class CandidateEngineTests : IClassFixture<TestDictionaryFixture>,
         var customSent = builder.BuildSentence(_segmenter.Segment("woxiangqubeijing")[0].Tokens, enableLearning: true, nowUtc);
         Assert.NotNull(customSent);
         Assert.Equal("我享去北京", customSent.SimplifiedText);
+    }
+
+    private static string? TryFindCompiledDictionaryPath()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "pinyin.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        if (dir is null)
+        {
+            return null;
+        }
+
+        var path = Path.Combine(dir.FullName, "data", "pinyin_dict.db");
+        return File.Exists(path) ? path : null;
+    }
+
+    [Fact]
+    public void RealCorpus_ViterbiSentencesAndCustomWords_StayCohesiveColdAndWithUserFreq_AndRunFastWarm()
+    {
+        var compiledDbPath = TryFindCompiledDictionaryPath();
+        if (compiledDbPath is null)
+        {
+            // Compiled dictionary is generated offline; skip cleanly when absent.
+            return;
+        }
+
+        const long nowUtc = 1_700_000_000L;
+        var tempDir = Path.Combine(Path.GetTempPath(), $"pinyin_real_viterbi_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            using var realDict = new DictionaryRepository(compiledDbPath);
+            using var userLexicon = new UserLexiconStore(Path.Combine(tempDir, "user_data.db"));
+            var engine = new CandidateEngine(realDict, userLexicon, new ScriptConverter(), new SyllableSegmenter());
+            var settings = new UserSettings { EnableLearning = true };
+
+            void AssertCoreSentences()
+            {
+                var (_, s1) = engine.GenerateCandidates("woxiangqubeijing", settings, nowUtc);
+                Assert.NotEmpty(s1);
+                Assert.Equal("我想去北京", s1[0].SimplifiedText);
+
+                var (_, s2) = engine.GenerateCandidates("jintiantianqihenhao", settings, nowUtc);
+                Assert.NotEmpty(s2);
+                Assert.Equal("今天天气很好", s2[0].SimplifiedText);
+
+                var (_, s3) = engine.GenerateCandidates("wodepengyouzaishanghai", settings, nowUtc);
+                Assert.NotEmpty(s3);
+                Assert.Equal("我的朋友在上海", s3[0].SimplifiedText);
+
+                var (_, s4) = engine.GenerateCandidates("zhegechengxuhenkuai", settings, nowUtc);
+                Assert.NotEmpty(s4);
+                Assert.StartsWith("这个", s4[0].SimplifiedText, StringComparison.Ordinal);
+            }
+
+            // 1. Cold dictionary (no user_freq)
+            AssertCoreSentences();
+
+            // 2. Record recent UseCount = 1 for high-frequency single chars that previously shattered sentences
+            var singleCharHistory = new (string Char, string Pinyin)[]
+            {
+                ("我", "wo"),
+                ("的", "de"),
+                ("是", "shi"),
+                ("在", "zai"),
+                ("这", "zhe"),
+                ("个", "ge"),
+                ("被", "bei"),
+                ("经", "jing"),
+                ("天", "tian"),
+                ("气", "qi"),
+                ("朋", "peng"),
+                ("友", "you"),
+            };
+
+            foreach (var (ch, py) in singleCharHistory)
+            {
+                userLexicon.RecordUsage(ch, py, nowUtc - 60);
+            }
+
+            AssertCoreSentences();
+
+            // 3. 1-syllable and 2-syllable CustomWords must still win in Viterbi after user_freq is recorded
+            userLexicon.AddCustomWord(new CustomWord(0, "wo", "沃", "ốc", "tưới", Priority: 100));
+            userLexicon.AddCustomWord(new CustomWord(0, "bei jing", "北晶", "bắc tinh", "tinh thể bắc", Priority: 100));
+
+            var (_, customOneAndTwo) = engine.GenerateCandidates("woxiangqubeijing", settings, nowUtc);
+            Assert.NotEmpty(customOneAndTwo);
+            Assert.Equal(MatchKind.ViterbiSentence, customOneAndTwo[0].Kind);
+            Assert.StartsWith("沃", customOneAndTwo[0].SimplifiedText, StringComparison.Ordinal);
+            Assert.EndsWith("北晶", customOneAndTwo[0].SimplifiedText, StringComparison.Ordinal);
+
+            // 4. Warm-cache latency sanity check (< 5ms per call)
+            _ = engine.GenerateCandidates("jintiantianqihenhao", settings, nowUtc);
+            const int iterations = 20;
+            var sw = Stopwatch.StartNew();
+            for (var i = 0; i < iterations; i++)
+            {
+                var (_, warm) = engine.GenerateCandidates("jintiantianqihenhao", settings, nowUtc);
+                Assert.Equal("今天天气很好", warm[0].SimplifiedText);
+            }
+            sw.Stop();
+            var avgMs = sw.Elapsed.TotalMilliseconds / iterations;
+            Assert.True(avgMs < 5.0, $"Expected warm-cache Viterbi GenerateCandidates < 5ms, got {avgMs:F2}ms.");
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, recursive: true);
+                }
+            }
+            catch
+            {
+                // Best-effort cleanup.
+            }
+        }
     }
 }

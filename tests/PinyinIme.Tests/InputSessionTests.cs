@@ -686,4 +686,94 @@ public sealed class InputSessionTests : IClassFixture<TestDictionaryFixture>, ID
         Assert.Contains(("去北京", "qu bei jing"), finalCommit.LearnedItems);
         Assert.DoesNotContain(finalCommit.LearnedItems, item => item.Phrase == "我想去北京我想去北京");
     }
+
+    [Fact]
+    public void PassThroughDuringComposition_PreservesShowPopupTrueAndHandledFalseOnKeyUpAndShiftDown()
+    {
+        var downN = _session.HandleKey(KeyDown(ImeKey.N, 'n'));
+        Assert.True(downN.Handled);
+        Assert.True(downN.ShowPopup);
+        Assert.True(_session.IsComposing);
+
+        // Letter KeyUp during composition must pass through (Handled = false) while keeping popup visible
+        var upN = _session.HandleKey(KeyUp(ImeKey.N, 'n'));
+        Assert.False(upN.Handled);
+        Assert.True(upN.ShowPopup);
+        Assert.NotEmpty(upN.PageCandidates);
+        Assert.Equal("n", upN.CompositionDisplay);
+
+        // KeyDown(Shift) during composition must also pass through while keeping popup visible
+        var shiftDown = _session.HandleKey(KeyDown(ImeKey.Shift, shift: true, timestampMs: 2_000));
+        Assert.False(shiftDown.Handled);
+        Assert.True(shiftDown.ShowPopup);
+        Assert.NotEmpty(shiftDown.PageCandidates);
+        Assert.Equal("n", shiftDown.CompositionDisplay);
+    }
+
+    [Fact]
+    public void CustomWordAndLongDirectViterbiSentence_EmitNoLearnedItems()
+    {
+        // 1. Selecting a CustomWord must emit no LearnedItems so deleting it leaves no ghost candidate
+        var customId = _userLexicon.AddCustomWord(new CustomWord(0, "pyv", "拼音越", "bính âm việt", "Pinyin Việt IME", Priority: 100));
+
+        TypeLetters("pyv");
+        var customCommit = _session.HandleKey(KeyDown(ImeKey.Space, ' '));
+        Assert.True(customCommit.Handled);
+        Assert.Equal("拼音越", customCommit.CommitText);
+        Assert.Null(customCommit.LearnedItems);
+
+        _userLexicon.DeleteCustomWord(customId);
+        var (_, afterDelete) = _engine.GenerateCandidates("pyv", _session.Settings, nowUtc: 1_700_000_000L);
+        Assert.Empty(afterDelete);
+
+        // 2. Direct commit of a > 8-rune ViterbiSentence must emit no LearnedItems
+        var longTyped = TypeLetters("woxiangqubeijingwoxiangqubeijing");
+        Assert.NotEmpty(longTyped.PageCandidates);
+        Assert.Equal("我想去北京我想去北京", longTyped.PageCandidates[0].DisplayText);
+        Assert.Equal(MatchKind.ViterbiSentence, longTyped.PageCandidates[0].Kind);
+
+        var longCommit = _session.HandleKey(KeyDown(ImeKey.Space, ' '));
+        Assert.True(longCommit.Handled);
+        Assert.Equal("我想去北京我想去北京", longCommit.CommitText);
+        Assert.Null(longCommit.LearnedItems);
+    }
+
+    [Fact]
+    public void CancelCompositionAndToggleLanguageMode_DisarmShiftTapEligible_AndSettingsReturnsDefensiveClone()
+    {
+        // 1. CancelComposition disarms _shiftTapEligible
+        TypeLetters("ni");
+        _session.HandleKey(KeyDown(ImeKey.Shift, shift: true, timestampMs: 1_000));
+        _session.CancelComposition();
+        var shiftUpAfterCancel = _session.HandleKey(KeyUp(ImeKey.Shift, shift: false, timestampMs: 1_100));
+        Assert.False(shiftUpAfterCancel.StateFlagsChanged);
+        Assert.Equal(InputLanguageMode.Chinese, _session.LanguageMode);
+
+        // 2. ToggleLanguageMode disarms _shiftTapEligible (so releasing Shift right after doesn't toggle back)
+        _session.HandleKey(KeyDown(ImeKey.Shift, shift: true, timestampMs: 2_000));
+        var toggled = _session.ToggleLanguageMode();
+        Assert.True(toggled.StateFlagsChanged);
+        Assert.Equal(InputLanguageMode.English, _session.LanguageMode);
+
+        var shiftUpAfterToggle = _session.HandleKey(KeyUp(ImeKey.Shift, shift: false, timestampMs: 2_100));
+        Assert.False(shiftUpAfterToggle.StateFlagsChanged);
+        Assert.Equal(InputLanguageMode.English, _session.LanguageMode);
+
+        // 3. Mutating session.Settings must not mutate internal state
+        var leaked = _session.Settings;
+        leaked.PageSize = 9;
+        leaked.ScriptMode = ChineseScriptMode.Traditional;
+        leaked.DisplayMode = CandidateDisplayMode.Compact;
+        leaked.ChinesePunctuation = false;
+        leaked.EnableLearning = false;
+        leaked.ShiftToggleEnabled = false;
+
+        var current = _session.Settings;
+        Assert.Equal(5, current.PageSize);
+        Assert.Equal(ChineseScriptMode.Simplified, current.ScriptMode);
+        Assert.Equal(CandidateDisplayMode.Learning, current.DisplayMode);
+        Assert.True(current.ChinesePunctuation);
+        Assert.True(current.EnableLearning);
+        Assert.True(current.ShiftToggleEnabled);
+    }
 }
