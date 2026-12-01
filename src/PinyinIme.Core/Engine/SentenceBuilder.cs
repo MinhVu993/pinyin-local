@@ -18,8 +18,11 @@ public sealed class SentenceBuilder
     // Subtracting a fixed per-segment penalty turns each edge weight into an unigram log-probability,
     // which naturally rewards cohesive multi-character phrases over fragmented single characters
     // while still protecting high-frequency characters from being swallowed by rare phrases.
+    // CustomWordDpScore stays strictly below SegmentPenalty so custom-word DP weights remain negative
+    // (a 2-syllable custom word at ~-0.5 always beats splitting into two 1-syllable custom words at ~-1.0)
+    // while still ranking above standard dictionary entries (~-1.61 max).
     private const double SegmentPenalty = 9.5;
-    private const double CustomWordDpScore = 11.0;
+    private const double CustomWordDpScore = 9.0;
     private const double CustomWordQualityScore = 7.5;
 
     private readonly IDictionaryRepository _dictionary;
@@ -221,7 +224,7 @@ public sealed class SentenceBuilder
                 }
             }
 
-            var priorityTieBreaker = Math.Clamp(topCustom.Priority, -900, 1_000_000) * 1e-6;
+            var priorityTieBreaker = Math.Clamp(topCustom.Priority, -900, 1_000_000) * 1e-7;
             best = new SpanEdge(
                 SimplifiedText: topCustom.Phrase,
                 PinyinTone: SynthesizePinyinTone(topCustom.Phrase, syllables, startIndex, spanLen),
@@ -277,6 +280,38 @@ public sealed class SentenceBuilder
                         HanViet: cr.HanViet,
                         MeaningVi: cr.MeaningVi,
                         SpanLen: 1,
+                        DpWeight: dpWeight,
+                        QualityScore: quality);
+                }
+            }
+        }
+
+        // 4. Learned user_freq phrases not present in static entries (or beating lower-freq entries)
+        if (userFreqs is not null && userFreqs.Count > 0)
+        {
+            foreach (var entry in userFreqs.Values)
+            {
+                if (entry.UseCount <= 0 || string.IsNullOrWhiteSpace(entry.Phrase))
+                {
+                    continue;
+                }
+
+                var quality = CandidateEngine.ComputeScore(
+                    baseFreq: 0,
+                    entry.UseCount,
+                    entry.LastUsedUtc,
+                    nowUtc,
+                    matchTypeBonus: 0.0);
+                var dpWeight = quality - SegmentPenalty;
+
+                if (best is null || dpWeight > best.DpWeight)
+                {
+                    best = new SpanEdge(
+                        SimplifiedText: entry.Phrase,
+                        PinyinTone: SynthesizePinyinTone(entry.Phrase, syllables, startIndex, spanLen),
+                        HanViet: SynthesizeHanViet(entry.Phrase, syllables, startIndex, spanLen),
+                        MeaningVi: string.Empty,
+                        SpanLen: spanLen,
                         DpWeight: dpWeight,
                         QualityScore: quality);
                 }
@@ -356,11 +391,6 @@ public sealed class SentenceBuilder
 
     private static string BuildConciseMeaning(List<SpanEdge> segments)
     {
-        if (segments.Count > 2)
-        {
-            return string.Empty;
-        }
-
         var meanings = new List<string>(segments.Count);
         foreach (var seg in segments)
         {
@@ -387,7 +417,10 @@ public sealed class SentenceBuilder
             cut = MaxMeaningLength - 1;
         }
 
-        return combined[..cut].TrimEnd(' ', '·', ';', ',') + "…";
+        var prefix = combined[..cut].TrimEnd(' ', '·', ';', ',');
+        return prefix.Length > 0
+            ? prefix + "…"
+            : combined[..(MaxMeaningLength - 1)] + "…";
     }
 
     private static (int UserCount, long LastUsedUtc) LookupUserFreq(

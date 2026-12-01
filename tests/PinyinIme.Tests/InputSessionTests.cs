@@ -609,4 +609,81 @@ public sealed class InputSessionTests : IClassFixture<TestDictionaryFixture>, ID
         Assert.Equal("你好", commitNoLearn.CommitText);
         Assert.Null(commitNoLearn.LearnedItems);
     }
+
+    [Fact]
+    public void IdleDigitContextClearedByBackspaceNavigationChordsAndModeToggles()
+    {
+        // 1. Digit -> idle Backspace -> '.' produces Chinese period "。"
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.D3, '3')).Handled);
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.Backspace)).Handled);
+        var dotAfterBs = _session.HandleKey(KeyDown(ImeKey.Period, '.'));
+        Assert.True(dotAfterBs.Handled);
+        Assert.Equal("。", dotAfterBs.CommitText);
+
+        // 2. Digit -> idle Right arrow -> '.' produces "。"
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.D5, '5')).Handled);
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.Right)).Handled);
+        var dotAfterArrow = _session.HandleKey(KeyDown(ImeKey.Period, '.'));
+        Assert.True(dotAfterArrow.Handled);
+        Assert.Equal("。", dotAfterArrow.CommitText);
+
+        // 3. Digit -> idle Ctrl+V passthrough chord -> '.' produces "。"
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.D7, '7')).Handled);
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.V, 'v', ctrl: true)).Handled);
+        var dotAfterPaste = _session.HandleKey(KeyDown(ImeKey.Period, '.'));
+        Assert.True(dotAfterPaste.Handled);
+        Assert.Equal("。", dotAfterPaste.CommitText);
+
+        // 4. Digit -> CN -> EN -> CN toggle (Ctrl+Space) -> '.' produces "。"
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.D9, '9')).Handled);
+        Assert.True(_session.HandleKey(KeyDown(ImeKey.Space, ' ', ctrl: true)).StateFlagsChanged);
+        Assert.Equal(InputLanguageMode.English, _session.LanguageMode);
+        Assert.True(_session.HandleKey(KeyDown(ImeKey.Space, ' ', ctrl: true)).StateFlagsChanged);
+        Assert.Equal(InputLanguageMode.Chinese, _session.LanguageMode);
+        var dotAfterToggle = _session.HandleKey(KeyDown(ImeKey.Period, '.'));
+        Assert.True(dotAfterToggle.Handled);
+        Assert.Equal("。", dotAfterToggle.CommitText);
+
+        // 5. Digit -> Shift tap CN->EN -> English keystroke -> Shift tap EN->CN -> '.' produces "。"
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.D2, '2')).Handled);
+        _session.HandleKey(KeyDown(ImeKey.Shift, shift: true, timestampMs: 10_000));
+        _session.HandleKey(KeyUp(ImeKey.Shift, shift: false, timestampMs: 10_100));
+        Assert.Equal(InputLanguageMode.English, _session.LanguageMode);
+        Assert.False(_session.HandleKey(KeyDown(ImeKey.D4, '4', timestampMs: 10_200)).Handled);
+        _session.HandleKey(KeyDown(ImeKey.Shift, shift: true, timestampMs: 10_300));
+        _session.HandleKey(KeyUp(ImeKey.Shift, shift: false, timestampMs: 10_400));
+        Assert.Equal(InputLanguageMode.Chinese, _session.LanguageMode);
+        var dotAfterEnDigit = _session.HandleKey(KeyDown(ImeKey.Period, '.', timestampMs: 10_500));
+        Assert.True(dotAfterEnDigit.Handled);
+        Assert.Equal("。", dotAfterEnDigit.CommitText);
+    }
+
+    [Fact]
+    public void PartialCommit_AssembledPhraseExceeding8Runes_EmitsSegmentsOnlyWithoutAssembledPhrase()
+    {
+        // 10 syllables: wo xiang (2) + qu bei jing (3) + wo xiang (2) + qu bei jing (3) = 10 runes (> 8)
+        var step0 = TypeLetters("woxiangqubeijingwoxiangqubeijing");
+        var idx1 = step0.PageCandidates.Select((c, i) => (c, i)).First(x => x.c.DisplayText == "我想").i;
+        var step1 = _session.SelectCandidateOnPage(idx1);
+        Assert.Equal("我想", step1.PendingCommittedText);
+
+        var idx2 = step1.PageCandidates.Select((c, i) => (c, i)).First(x => x.c.DisplayText == "去北京").i;
+        var step2 = _session.SelectCandidateOnPage(idx2);
+        Assert.Equal("我想去北京", step2.PendingCommittedText);
+
+        var idx3 = step2.PageCandidates.Select((c, i) => (c, i)).First(x => x.c.DisplayText == "我想").i;
+        var step3 = _session.SelectCandidateOnPage(idx3);
+        Assert.Equal("我想去北京我想", step3.PendingCommittedText);
+        Assert.Equal("qubeijing", _session.RawPinyin);
+
+        // Final selection completes the 10-rune sentence
+        var finalCommit = _session.HandleKey(KeyDown(ImeKey.Space, ' '));
+        Assert.True(finalCommit.Handled);
+        Assert.Equal("我想去北京我想去北京", finalCommit.CommitText);
+        Assert.NotNull(finalCommit.LearnedItems);
+        Assert.Equal(4, finalCommit.LearnedItems.Count);
+        Assert.Contains(("我想", "wo xiang"), finalCommit.LearnedItems);
+        Assert.Contains(("去北京", "qu bei jing"), finalCommit.LearnedItems);
+        Assert.DoesNotContain(finalCommit.LearnedItems, item => item.Phrase == "我想去北京我想去北京");
+    }
 }

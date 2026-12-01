@@ -361,4 +361,86 @@ public sealed class CandidateEngineTests : IClassFixture<TestDictionaryFixture>,
         Assert.Equal(2, candidates[0].ConsumedSyllables);
         Assert.Equal("可能", candidates[1].SimplifiedText);
     }
+
+    [Fact]
+    public void LearnedNonDictionaryUserFreqPhrase_SurfacesInCandidateEngineAndViterbiDag()
+    {
+        const long nowUtc = 1_700_000_000L;
+
+        // "拟北" is NOT in static entries; record it in user_freq
+        _userLexicon.RecordUsage("拟北", "ni bei", nowUtc - 30);
+        // Also record a phrase with a char absent from TestDictionaryFixture ("字") to verify "-" alignment
+        _userLexicon.RecordUsage("我字", "wo qu", nowUtc - 20);
+
+        // 1. CandidateEngine surfaces learned non-dictionary phrase with synthesized tone & Han-Viet
+        var (_, woquCandidates) = _engine.GenerateCandidates("woqu", new UserSettings { EnableLearning = true }, nowUtc);
+        var learnedPartialHv = Assert.Single(woquCandidates, c => c.SimplifiedText == "我字");
+        Assert.Equal(MatchKind.ExactFull, learnedPartialHv.Kind);
+        Assert.Equal("wǒ qu", learnedPartialHv.PinyinTone);
+        Assert.Equal("ngã -", learnedPartialHv.HanViet);
+
+        var (_, nibeiCandidates) = _engine.GenerateCandidates("nibei", new UserSettings { EnableLearning = true }, nowUtc);
+        var learnedNibei = Assert.Single(nibeiCandidates, c => c.SimplifiedText == "拟北");
+        Assert.Equal(MatchKind.ExactFull, learnedNibei.Kind);
+        Assert.Equal("nǐ běi", learnedNibei.PinyinTone);
+        Assert.Equal("nghĩ bắc", learnedNibei.HanViet);
+
+        // When EnableLearning is false, non-dictionary user_freq phrase must not surface
+        var (_, nibeiDisabled) = _engine.GenerateCandidates("nibei", new UserSettings { EnableLearning = false }, nowUtc);
+        Assert.DoesNotContain(nibeiDisabled, c => c.SimplifiedText == "拟北");
+
+        // 2. SentenceBuilder includes learned non-dictionary phrase as a DAG span edge
+        var builder = new SentenceBuilder(_dictionary, _userLexicon);
+        var tokens = _segmenter.Segment("nibeiwo")[0].Tokens;
+
+        var builtWithLearning = builder.BuildSentence(tokens, enableLearning: true, nowUtc);
+        Assert.NotNull(builtWithLearning);
+        Assert.Equal("拟北我", builtWithLearning.SimplifiedText);
+        Assert.Equal("nǐ běi wǒ", builtWithLearning.PinyinTone);
+        Assert.Equal("nghĩ bắc ngã", builtWithLearning.HanViet);
+
+        var builtWithoutLearning = builder.BuildSentence(tokens, enableLearning: false, nowUtc);
+        Assert.NotNull(builtWithoutLearning);
+        Assert.Equal("你北我", builtWithoutLearning.SimplifiedText);
+    }
+
+    [Fact]
+    public void SentenceBuilder_SynthesizesConciseMeaningAcrossMultiSegmentSentencesAndPrefersLongerCustomWords()
+    {
+        const long nowUtc = 1_700_000_000L;
+        var builder = new SentenceBuilder(_dictionary, _userLexicon);
+
+        // 2-segment sentence: 我想 + 去北京
+        var twoSeg = builder.BuildSentence(_segmenter.Segment("woxiangqubeijing")[0].Tokens, enableLearning: true, nowUtc);
+        Assert.NotNull(twoSeg);
+        Assert.Equal("我想去北京", twoSeg.SimplifiedText);
+        Assert.Equal("tôi muốn · đi Bắc Kinh", twoSeg.MeaningVi);
+        Assert.True(twoSeg.MeaningVi.Length <= 45);
+
+        // 3-segment sentence: 我 + 上海 + 吃饭
+        var threeSeg = builder.BuildSentence(_segmenter.Segment("woshanghaichifan")[0].Tokens, enableLearning: true, nowUtc);
+        Assert.NotNull(threeSeg);
+        Assert.Equal("我上海吃饭", threeSeg.SimplifiedText);
+        Assert.Equal("tôi · Thượng Hải · ăn cơm", threeSeg.MeaningVi);
+        Assert.True(threeSeg.MeaningVi.Length <= 45);
+
+        // Long multi-segment sentence whose joined glosses exceed 45 chars truncates cleanly with ellipsis
+        var longSeg = builder.BuildSentence(
+            _segmenter.Segment("woshanghaichifanzhongguobeijing")[0].Tokens,
+            enableLearning: true,
+            nowUtc);
+        Assert.NotNull(longSeg);
+        Assert.False(string.IsNullOrWhiteSpace(longSeg.MeaningVi));
+        Assert.True(longSeg.MeaningVi.Length <= 45);
+        Assert.EndsWith("…", longSeg.MeaningVi, StringComparison.Ordinal);
+
+        // 2-syllable custom word must beat splitting into two 1-syllable custom words in Viterbi DP
+        _userLexicon.AddCustomWord(new CustomWord(0, "wo", "沃", "ốc", "tưới", Priority: 100));
+        _userLexicon.AddCustomWord(new CustomWord(0, "xiang", "响", "hưởng", "vang", Priority: 100));
+        _userLexicon.AddCustomWord(new CustomWord(0, "wo xiang", "我享", "ngã hưởng", "tôi hưởng", Priority: 100));
+
+        var customSent = builder.BuildSentence(_segmenter.Segment("woxiangqubeijing")[0].Tokens, enableLearning: true, nowUtc);
+        Assert.NotNull(customSent);
+        Assert.Equal("我享去北京", customSent.SimplifiedText);
+    }
 }

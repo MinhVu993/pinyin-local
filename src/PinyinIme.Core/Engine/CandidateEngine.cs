@@ -137,7 +137,7 @@ public sealed class CandidateEngine
                 // Tier 1: Space-separated custom words matching this segmentation path
                 AddCustomWords(fullPinyin, n, path, pathIndex, fullByText);
 
-                // Tier 2: Full-input dictionary, Viterbi sentence, or abbreviation/mixed matches
+                // Tier 2: Full-input dictionary, Viterbi sentence, learned user_freq phrases, or abbreviation/mixed matches
                 if (allFull)
                 {
                     var matchKind = n == 1 ? MatchKind.SingleChar : MatchKind.ExactFull;
@@ -156,6 +156,11 @@ public sealed class CandidateEngine
                         {
                             UpsertCandidate(fullByText, new TrackedCandidate(viterbi, path, pathIndex, IsFullInput: true));
                         }
+                    }
+
+                    if (enableLearning)
+                    {
+                        AddLearnedPhrases(fullPinyin, n, matchKind, ExactFullBonus, path, pathIndex, isFullInput: true, currentUtc, freqCache, fullByText);
                     }
                 }
                 else
@@ -343,6 +348,11 @@ public sealed class CandidateEngine
                     var charReadings = _dictionary.GetCharReadings(prefixPinyin);
                     AddCharReadings(charReadings, consumedSyllables: 1, bonus, path, pathIndex, isFullInput: false, enableLearning, nowUtc, freqCache, target);
                 }
+
+                if (enableLearning)
+                {
+                    AddLearnedPhrases(prefixPinyin, k, kind, bonus, path, pathIndex, isFullInput: false, nowUtc, freqCache, target);
+                }
             }
             else
             {
@@ -365,10 +375,10 @@ public sealed class CandidateEngine
         {
             var word = customWords[i];
             var score = CustomWordBaseScore + Math.Clamp(word.Priority, -900, 1_000_000);
-            var tone = SynthesizeCustomWordTone(word.Phrase, word.PinyinPlain);
+            var tone = SynthesizePhraseTone(word.Phrase, word.PinyinPlain);
             var hanViet = !string.IsNullOrWhiteSpace(word.HanViet)
                 ? word.HanViet
-                : SynthesizeCustomWordHanViet(word.Phrase, word.PinyinPlain);
+                : SynthesizePhraseHanViet(word.Phrase, word.PinyinPlain);
 
             var candidate = new Candidate(
                 SimplifiedText: word.Phrase,
@@ -454,6 +464,75 @@ public sealed class CandidateEngine
         }
     }
 
+    private void AddLearnedPhrases(
+        string pinyinPlain,
+        int consumedSyllables,
+        MatchKind kind,
+        double matchTypeBonus,
+        SegmentationPath sourcePath,
+        int pathIndex,
+        bool isFullInput,
+        long nowUtc,
+        Dictionary<string, IReadOnlyDictionary<string, UserFreqEntry>>? freqCache,
+        Dictionary<string, TrackedCandidate> target)
+    {
+        if (string.IsNullOrEmpty(pinyinPlain))
+        {
+            return;
+        }
+
+        var bucket = GetFrequenciesBucket(pinyinPlain, freqCache);
+        if (bucket.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var entry in bucket.Values)
+        {
+            if (entry.UseCount <= 0 || string.IsNullOrWhiteSpace(entry.Phrase))
+            {
+                continue;
+            }
+
+            var score = ComputeScore(baseFreq: 0, entry.UseCount, entry.LastUsedUtc, nowUtc, matchTypeBonus);
+            if (target.TryGetValue(entry.Phrase, out var existing) && existing.Candidate.Score >= score)
+            {
+                continue;
+            }
+
+            var candidate = new Candidate(
+                SimplifiedText: entry.Phrase,
+                DisplayText: entry.Phrase,
+                PinyinPlain: pinyinPlain,
+                PinyinTone: SynthesizePhraseTone(entry.Phrase, pinyinPlain),
+                HanViet: SynthesizePhraseHanViet(entry.Phrase, pinyinPlain),
+                MeaningVi: string.Empty,
+                ConsumedSyllables: consumedSyllables,
+                Score: score,
+                Kind: kind);
+
+            UpsertCandidate(target, new TrackedCandidate(candidate, sourcePath, pathIndex, isFullInput));
+        }
+    }
+
+    private IReadOnlyDictionary<string, UserFreqEntry> GetFrequenciesBucket(
+        string pinyinPlain,
+        Dictionary<string, IReadOnlyDictionary<string, UserFreqEntry>>? freqCache)
+    {
+        if (freqCache is not null)
+        {
+            if (!freqCache.TryGetValue(pinyinPlain, out var cached))
+            {
+                cached = _userLexicon.GetFrequenciesByPinyin(pinyinPlain);
+                freqCache[pinyinPlain] = cached;
+            }
+
+            return cached;
+        }
+
+        return _userLexicon.GetFrequenciesByPinyin(pinyinPlain);
+    }
+
     private (int UserCount, long LastUsedUtc) LookupUserFrequency(
         string pinyinPlain,
         string phrase,
@@ -465,47 +544,46 @@ public sealed class CandidateEngine
             return (0, 0L);
         }
 
-        IReadOnlyDictionary<string, UserFreqEntry>? bucket;
-        if (freqCache is not null)
-        {
-            if (!freqCache.TryGetValue(pinyinPlain, out bucket))
-            {
-                bucket = _userLexicon.GetFrequenciesByPinyin(pinyinPlain);
-                freqCache[pinyinPlain] = bucket;
-            }
-        }
-        else
-        {
-            bucket = _userLexicon.GetFrequenciesByPinyin(pinyinPlain);
-        }
-
+        var bucket = GetFrequenciesBucket(pinyinPlain, freqCache);
         return bucket.TryGetValue(phrase, out var entry)
             ? (entry.UseCount, entry.LastUsedUtc)
             : (0, 0L);
     }
 
-    private string SynthesizeCustomWordTone(string phrase, string pinyinPlain)
+    private string SynthesizePhraseTone(string phrase, string pinyinPlain)
     {
         var runes = ExtractRuneStrings(phrase);
+        if (runes.Count == 0)
+        {
+            return pinyinPlain;
+        }
+
         var syllables = pinyinPlain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var aligned = syllables.Length == runes.Count;
         var toneParts = new List<string>(runes.Count);
 
         for (var i = 0; i < runes.Count; i++)
         {
-            var preferred = syllables.Length == runes.Count ? syllables[i] : null;
+            var preferred = aligned ? syllables[i] : null;
             var reading = _dictionary.GetBestReadingForChar(runes[i], preferred);
-            if (reading is null || string.IsNullOrWhiteSpace(reading.PinyinTone))
+            if (reading is not null && !string.IsNullOrWhiteSpace(reading.PinyinTone))
+            {
+                toneParts.Add(reading.PinyinTone);
+            }
+            else if (aligned)
+            {
+                toneParts.Add(syllables[i]);
+            }
+            else
             {
                 return pinyinPlain;
             }
-
-            toneParts.Add(reading.PinyinTone);
         }
 
         return toneParts.Count > 0 ? string.Join(' ', toneParts) : pinyinPlain;
     }
 
-    private string SynthesizeCustomWordHanViet(string phrase, string pinyinPlain)
+    private string SynthesizePhraseHanViet(string phrase, string pinyinPlain)
     {
         var runes = ExtractRuneStrings(phrase);
         if (runes.Count == 0)

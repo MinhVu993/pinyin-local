@@ -109,12 +109,18 @@ public sealed class InputSession
         // 4. All other Ctrl / Alt / Win chords pass straight through to the OS/target app
         if (keyEvent.CtrlPressed || keyEvent.AltPressed || keyEvent.WinPressed)
         {
+            if (!IsComposing)
+            {
+                _punctuationMapper.NotifyDigitOrAsciiChar('\0');
+            }
+
             return PassThrough();
         }
 
         // 5. English mode passes everything else through
         if (LanguageMode == InputLanguageMode.English)
         {
+            _punctuationMapper.NotifyDigitOrAsciiChar('\0');
             return PassThrough();
         }
 
@@ -367,6 +373,10 @@ public sealed class InputSession
             flushedText = _pendingCommittedText + _rawPinyin;
             ClearCompositionState();
             _punctuationMapper.NotifyCommittedText(flushedText);
+        }
+        else
+        {
+            _punctuationMapper.NotifyDigitOrAsciiChar('\0');
         }
 
         LanguageMode = LanguageMode == InputLanguageMode.Chinese
