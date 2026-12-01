@@ -51,8 +51,22 @@ CVDICT_LINE_RE = re.compile(r"^(\S+)\s+(\S+)\s+\[([^\]]+)\]\s+/(.+)/\s*$")
 PLAIN_SYLLABLE_RE = re.compile(r"^[a-z]+$")
 PAREN_CLASSIFIER_RE = re.compile(r"\(\s*(?:CL|LT|Lượng từ)\s*:[^)]*\)", re.IGNORECASE)
 INLINE_CLASSIFIER_RE = re.compile(r"(?:^|[;,]\s*)(?:CL|LT|Lượng từ)\s*:.*$", re.IGNORECASE)
+PAREN_PRON_RE = re.compile(
+    r"\(\s*(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|tiếng đài loan)\s+)?"
+    r"(?:đọc là|phát âm(?:\s+là)?)\s*\[[^\]]*\][^)]*\)",
+    re.IGNORECASE,
+)
+PRON_GLOSS_RE = re.compile(
+    r"^(?:\([^)]*\)\s*)*(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|tiếng đài loan|ở đài loan|tại đài loan)\s+)?"
+    r"(?:đọc là|phát âm(?:\s+là)?)\b",
+    re.IGNORECASE,
+)
+TRAILING_PRON_RE = re.compile(r"(?:^|[;,\s])(?:đọc là|phát âm(?:\s+là)?)$", re.IGNORECASE)
 PAREN_PINYIN_RE = re.compile(r"\[[^\]]*\]")
 WHITESPACE_RE = re.compile(r"\s+")
+
+NEUTRAL_TONE_PARTICLES = frozenset({"吗", "吧", "呢", "呀", "啦", "嘛", "么", "的", "地", "了", "着", "们"})
+PARTICLE_GLOSS_CUES = ("(trợ từ", "trợ từ", "thán từ ở cuối câu", "hậu tố")
 
 SKIP_GLOSS_PREFIXES = (
     "cl:",
@@ -63,6 +77,13 @@ SKIP_GLOSS_PREFIXES = (
     "biến thể của ",
     "biến thể cũ của ",
     "cũ của ",
+    "cũng đọc là",
+    "khẩu ngữ đọc là",
+    "tiếng đài loan đọc là",
+    "phát âm là",
+    "phát âm [",
+    "thường đọc là",
+    "đọc là ",
 )
 
 STUB_GLOSS_PREFIXES = (
@@ -77,6 +98,7 @@ STUB_GLOSS_PREFIXES = (
 MAX_CHAR_LEN = 8
 MAX_MEANING_LEN = 45
 CVDICT_ONLY_DEFAULT_FREQ = 10
+DEFAULT_MIN_RIME_FREQ = 2000
 
 
 def is_cjk_char(ch: str) -> bool:
@@ -122,7 +144,7 @@ def parse_syllable(raw: str) -> tuple[str, int] | None:
             out_chars.append(ch)
 
     plain = "".join(out_chars)
-    if not plain or not PLAIN_SYLLABLE_RE.match(plain):
+    if not plain or plain == "xx" or not PLAIN_SYLLABLE_RE.match(plain):
         return None
     return plain, tone
 
@@ -165,6 +187,11 @@ def truncate_on_word_boundary(text: str, max_len: int) -> str:
     return cut + "…"
 
 
+def is_pronunciation_note(gloss: str) -> bool:
+    low = gloss.strip().lower()
+    return low.startswith(SKIP_GLOSS_PREFIXES) or bool(PRON_GLOSS_RE.match(low))
+
+
 def clean_cvdict_meaning(raw_glosses: str) -> tuple[str, int]:
     """Clean CVDICT slash-delimited glosses into (concise_meaning <= 45 chars, clean_gloss_count)."""
     parts = raw_glosses.split("/")
@@ -175,8 +202,10 @@ def clean_cvdict_meaning(raw_glosses: str) -> tuple[str, int]:
         g = raw.strip()
         if not g:
             continue
-        if g.lower().startswith(SKIP_GLOSS_PREFIXES):
+        # Check cross-ref / pronunciation notes BEFORE stripping [...] brackets
+        if is_pronunciation_note(g):
             continue
+        g = PAREN_PRON_RE.sub("", g)
         g = PAREN_CLASSIFIER_RE.sub("", g)
         g = INLINE_CLASSIFIER_RE.sub("", g)
         g = PAREN_PINYIN_RE.sub("", g)
@@ -184,7 +213,7 @@ def clean_cvdict_meaning(raw_glosses: str) -> tuple[str, int]:
         if not g:
             continue
         lower = g.lower()
-        if lower.startswith(SKIP_GLOSS_PREFIXES):
+        if lower.startswith(SKIP_GLOSS_PREFIXES) or TRAILING_PRON_RE.search(lower):
             continue
         if lower in seen:
             continue
@@ -192,13 +221,17 @@ def clean_cvdict_meaning(raw_glosses: str) -> tuple[str, int]:
         cleaned.append(g)
 
     if not cleaned:
-        # Fallback if all glosses were cross-references
+        # Fallback if all glosses were cross-references (still skip broken pronunciation stubs)
         for raw in parts:
-            g = PAREN_CLASSIFIER_RE.sub("", raw.strip())
+            raw_s = raw.strip()
+            if PRON_GLOSS_RE.match(raw_s):
+                continue
+            g = PAREN_PRON_RE.sub("", raw_s)
+            g = PAREN_CLASSIFIER_RE.sub("", g)
             g = INLINE_CLASSIFIER_RE.sub("", g)
             g = PAREN_PINYIN_RE.sub("", g)
             g = WHITESPACE_RE.sub(" ", g).strip(" ;,.-/")
-            if g:
+            if g and not TRAILING_PRON_RE.search(g):
                 cleaned.append(g)
                 break
 
@@ -238,14 +271,19 @@ def download_sources(raw_dir: Path, refresh: bool) -> dict[str, Path]:
             continue
         print(f"[download] {url} -> {dest}")
         tmp = dest.with_suffix(dest.suffix + ".tmp")
-        req = urllib.request.Request(url, headers={"User-Agent": "PinyinVietIme-DictBuilder/1.0"})
-        with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:
-            while True:
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                out.write(chunk)
-        os.replace(tmp, dest)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "PinyinVietIme-DictBuilder/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            os.replace(tmp, dest)
+        except Exception:
+            if tmp.exists():
+                tmp.unlink(missing_ok=True)
+            raise
         print(f"[ok] {filename} ({dest.stat().st_size:,} bytes)")
     return paths
 
@@ -289,6 +327,7 @@ def parse_cvdict(
             is_capitalized = any(tok and tok[0].isupper() for tok in raw_tokens)
             plain_list: list[str] = []
             tone_list: list[str] = []
+            tones: list[int] = []
             valid = True
             has_real_tone = False
             for tok in raw_tokens:
@@ -297,6 +336,7 @@ def parse_cvdict(
                     valid = False
                     break
                 pl, tn = parsed
+                tones.append(tn)
                 if tn in (1, 2, 3, 4):
                     has_real_tone = True
                 plain_list.append(pl)
@@ -310,7 +350,7 @@ def parse_cvdict(
             meaning, gloss_count = clean_cvdict_meaning(meaning_raw)
 
             # Quality score to pick primary reading when CVDICT has multiple lines for same (simp, py_plain):
-            # Prefer common non-surname, non-stub, non-capitalized entries with richer glosses and real tones.
+            # Prefer common non-surname, non-stub, non-capitalized entries with richer glosses.
             rank = min(gloss_count, 10)
             if meaning:
                 rank += 10
@@ -320,7 +360,14 @@ def parse_cvdict(
                 rank += 15
             if not is_capitalized:
                 rank += 10
-            if has_real_tone:
+
+            if simp in NEUTRAL_TONE_PARTICLES:
+                if len(tones) == 1 and tones[0] == 5:
+                    rank += 25
+                meaning_low = meaning.lower()
+                if any(cue in meaning_low for cue in PARTICLE_GLOSS_CUES):
+                    rank += 15
+            elif has_real_tone:
                 rank += 5
 
             key = (simp, py_plain)
@@ -464,7 +511,7 @@ def parse_rime_yaml(path: Path) -> list[tuple[str, str, int]]:
     return results
 
 
-def build_database(raw_dir: Path, output_path: Path, refresh: bool) -> None:
+def build_database(raw_dir: Path, output_path: Path, refresh: bool, min_rime_freq: int) -> None:
     t0 = time.perf_counter()
     paths = download_sources(raw_dir, refresh=refresh)
 
@@ -509,7 +556,7 @@ def build_database(raw_dir: Path, output_path: Path, refresh: bool) -> None:
             or hv_by_char.get(ch, "")
         )
 
-    # Build char_readings table (all 1-char entries)
+    # Build char_readings table (100% of single characters)
     char_readings: dict[tuple[str, str], tuple[str, str, str, int]] = {}
     for (word, py_plain), freq in merged_freq.items():
         if len(word) != 1:
@@ -536,33 +583,37 @@ def build_database(raw_dir: Path, output_path: Path, refresh: bool) -> None:
         return " ".join(out)
 
     def synthesize_hanviet(word: str, plain_syllables: list[str], tone_syllables: list[str]) -> str:
-        out: list[str] = []
-        for ch, syl_plain, syl_tone in zip(word, plain_syllables, tone_syllables):
-            hv = lookup_hanviet(ch, syl_plain, syl_tone)
-            if hv:
-                out.append(hv)
-        return " ".join(out)
+        parts = [
+            lookup_hanviet(ch, syl_plain, syl_tone)
+            for ch, syl_plain, syl_tone in zip(word, plain_syllables, tone_syllables)
+        ]
+        if not any(parts):
+            return ""
+        return " ".join(p if p else "-" for p in parts)
 
-    # Assemble final entries rows
+    # Assemble final entries rows:
+    # Keep 100% of single characters, 100% of entries with Vietnamese meanings,
+    # and unglossed Rime-Ice multi-char phrases meeting min_rime_freq.
     entry_rows: list[tuple[str, str, str, str, int, int, str, str]] = []
     with_meaning = 0
     with_hanviet = 0
+    pruned_count = 0
 
     for (word, py_plain), freq in merged_freq.items():
+        char_len = len(word)
+        cv = cvdict_entries.get((word, py_plain))
+        meaning = cv[1] if cv is not None else ""
+
+        if char_len > 1 and not meaning and freq < min_rime_freq:
+            pruned_count += 1
+            continue
+
         syllables = py_plain.split(" ")
         initials = " ".join(s[0] for s in syllables)
-        char_len = len(word)
-
-        cv = cvdict_entries.get((word, py_plain))
-        if cv is not None:
-            py_tone = cv[0]
-            meaning = cv[1]
-        else:
-            py_tone = synthesize_tone(word, syllables)
-            meaning = ""
-
+        py_tone = cv[0] if cv is not None else synthesize_tone(word, syllables)
         tone_syllables = py_tone.split(" ")
         hv = synthesize_hanviet(word, syllables, tone_syllables)
+
         if meaning:
             with_meaning += 1
         if hv:
@@ -585,7 +636,7 @@ def build_database(raw_dir: Path, output_path: Path, refresh: bool) -> None:
     if tmp_db.exists():
         tmp_db.unlink()
 
-    print(f"[write] Building SQLite database {output_path} ...")
+    print(f"[write] Building SQLite database {output_path} (min_rime_freq={min_rime_freq}) ...")
     conn = sqlite3.connect(str(tmp_db))
     try:
         conn.execute("PRAGMA page_size = 4096;")
@@ -641,19 +692,22 @@ def build_database(raw_dir: Path, output_path: Path, refresh: bool) -> None:
             CREATE INDEX idx_entries_initials ON entries (initials, char_len, freq DESC);
             CREATE INDEX idx_entries_text     ON entries (simplified);
             CREATE INDEX idx_char_pinyin      ON char_readings (pinyin_plain, freq DESC);
-            ANALYZE;
             VACUUM;
+            ANALYZE;
             """
         )
-    finally:
         conn.close()
+        os.replace(tmp_db, output_path)
+    except Exception:
+        conn.close()
+        tmp_db.unlink(missing_ok=True)
+        raise
 
-    os.replace(tmp_db, output_path)
     elapsed = time.perf_counter() - t0
     size_mb = output_path.stat().st_size / (1024 * 1024)
     total = len(entry_rows)
     print(f"[done] {output_path} ({size_mb:.2f} MB) in {elapsed:.1f}s")
-    print(f"       entries:       {total:,}")
+    print(f"       entries:       {total:,} (pruned {pruned_count:,} unglossed tail entries)")
     print(f"       char_readings: {len(char_rows):,}")
     print(f"       hanviet cov:   {with_hanviet:,} ({100.0 * with_hanviet / max(1, total):.1f}%)")
     print(f"       meaning cov:   {with_meaning:,} ({100.0 * with_meaning / max(1, total):.1f}%)")
@@ -679,8 +733,14 @@ def main() -> int:
         action="store_true",
         help="Re-download source files even if cached.",
     )
+    parser.add_argument(
+        "--min-rime-freq",
+        type=int,
+        default=DEFAULT_MIN_RIME_FREQ,
+        help="Minimum Rime-Ice frequency for unglossed multi-char phrases (default: %(default)s).",
+    )
     args = parser.parse_args()
-    build_database(args.raw_dir, args.output, args.refresh)
+    build_database(args.raw_dir, args.output, args.refresh, args.min_rime_freq)
     return 0
 
 

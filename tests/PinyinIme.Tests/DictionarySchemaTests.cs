@@ -70,6 +70,99 @@ public sealed class DictionarySchemaTests
         AssertCharReading(conn, "京", "jing", "jīng");
     }
 
+    [Fact]
+    public void CompiledDictionary_EnforcesDataQualityInvariants()
+    {
+        var dbPath = Path.Combine(FindRepoRoot(), "data", "pinyin_dict.db");
+        Assert.True(File.Exists(dbPath), $"Expected compiled dictionary at {dbPath}");
+
+        using var conn = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
+        conn.Open();
+
+        // 1. Neutral-tone particles must use neutral tone and grammatical particle meanings
+        var ma = QuerySingleEntry(conn, "吗", "ma");
+        Assert.Equal("ma", ma.PinyinTone);
+        Assert.Contains("trợ từ", ma.MeaningVi, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gì?", ma.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var ba = QuerySingleEntry(conn, "吧", "ba");
+        Assert.Equal("ba", ba.PinyinTone);
+        Assert.Contains("trợ từ", ba.MeaningVi, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("quán bar", ba.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var la = QuerySingleEntry(conn, "啦", "la");
+        Assert.Equal("la", la.PinyinTone);
+        Assert.DoesNotContain("tượng thanh", la.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        // 2. Pronunciation cross-references must not leave truncated "đọc là" fragments
+        var shui = QuerySingleEntry(conn, "谁", "shei");
+        Assert.DoesNotContain("đọc là", shui.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var xue = QuerySingleEntry(conn, "血", "xue");
+        Assert.DoesNotContain("đọc là", xue.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        // 3. Zero 'xx' CC-CEDICT placeholder syllables in entries or char_readings
+        Assert.Equal(0L, ExecuteScalarLong(
+            conn,
+            "SELECT COUNT(*) FROM entries WHERE pinyin_plain = 'xx' OR pinyin_plain LIKE 'xx %' OR pinyin_plain LIKE '% xx' OR pinyin_plain LIKE '% xx %'"));
+        Assert.Equal(0L, ExecuteScalarLong(
+            conn,
+            "SELECT COUNT(*) FROM char_readings WHERE pinyin_plain = 'xx'"));
+
+        // 4. Zero multi-char rows where non-empty hanviet has fewer tokens than char_len
+        var misalignedCount = 0;
+        using (var hvCmd = conn.CreateCommand())
+        {
+            hvCmd.CommandText = "SELECT char_len, hanviet FROM entries WHERE char_len > 1 AND hanviet != ''";
+            using var reader = hvCmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var charLen = reader.GetInt32(0);
+                var hanviet = reader.GetString(1);
+                var tokenCount = hanviet.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+                if (tokenCount < charLen)
+                {
+                    misalignedCount++;
+                }
+            }
+        }
+
+        Assert.Equal(0, misalignedCount);
+
+        // 5. Meaning length <= 45 and freq > 0 across all rows
+        Assert.Equal(0L, ExecuteScalarLong(conn, "SELECT COUNT(*) FROM entries WHERE length(meaning_vi) > 45"));
+        Assert.Equal(0L, ExecuteScalarLong(conn, "SELECT COUNT(*) FROM entries WHERE freq <= 0"));
+        Assert.Equal(0L, ExecuteScalarLong(conn, "SELECT COUNT(*) FROM char_readings WHERE length(meaning_vi) > 45"));
+        Assert.Equal(0L, ExecuteScalarLong(conn, "SELECT COUNT(*) FROM char_readings WHERE freq <= 0"));
+    }
+
+    private static (string PinyinTone, string HanViet, string MeaningVi) QuerySingleEntry(
+        SqliteConnection conn,
+        string simplified,
+        string pinyinPlain)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT pinyin_tone, hanviet, meaning_vi
+            FROM entries
+            WHERE simplified = $simp AND pinyin_plain = $py
+            ORDER BY freq DESC
+            LIMIT 1
+            """;
+        cmd.Parameters.AddWithValue("$simp", simplified);
+        cmd.Parameters.AddWithValue("$py", pinyinPlain);
+        using var reader = cmd.ExecuteReader();
+        Assert.True(reader.Read(), $"Missing entry '{simplified}' ({pinyinPlain})");
+        return (reader.GetString(0), reader.GetString(1), reader.GetString(2));
+    }
+
+    private static long ExecuteScalarLong(SqliteConnection conn, string sql)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
     private static void AssertEntry(
         SqliteConnection conn,
         string simplified,
