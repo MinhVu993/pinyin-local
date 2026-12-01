@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
@@ -7,16 +9,28 @@ namespace PinyinIme.Core.Storage;
 
 /// <summary>
 /// Thread-safe SQLite store for user frequency history and personal custom dictionary entries.
-/// Validates database health on startup and automatically backs up and recreates corrupt files.
+/// Serves hot-path reads (<see cref="GetFrequenciesByPinyin"/>, <see cref="GetCustomWordsByPinyin"/>,
+/// <see cref="GetAllCustomWords"/>) lock-free from RAM snapshots while serializing SQLite writes
+/// under a dedicated write lock. Validates database integrity on startup and automatically backs up
+/// and recreates corrupt files.
 /// </summary>
 public sealed class UserLexiconStore : IUserLexiconStore
 {
     private const string CsvHeader = "pinyin,phrase,hanviet,meaning_vi,priority";
-    private static readonly byte[] SqliteMagicHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
+    private const int SqliteCorruptErrorCode = 11;
+    private const int SqliteFormatErrorCode = 24;
+    private const int SqliteNotADbErrorCode = 26;
 
-    private readonly object _sync = new();
+    private static readonly byte[] SqliteMagicHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
+    private static readonly IReadOnlyDictionary<string, UserFreqEntry> EmptyFreqMap =
+        new ReadOnlyDictionary<string, UserFreqEntry>(new Dictionary<string, UserFreqEntry>(0, StringComparer.Ordinal));
+
+    private readonly object _writeLock = new();
     private readonly SqliteConnection _connection;
-    private bool _disposed;
+
+    private volatile ConcurrentDictionary<string, IReadOnlyDictionary<string, UserFreqEntry>> _freqByPinyin;
+    private volatile CustomWordsSnapshot _customWordsSnapshot;
+    private volatile bool _disposed;
 
     public bool RecoveredFromCorruption { get; }
 
@@ -35,14 +49,14 @@ public sealed class UserLexiconStore : IUserLexiconStore
 
         try
         {
-            _connection = OpenAndInitialize(fullPath);
+            (_connection, _freqByPinyin, _customWordsSnapshot) = OpenAndInitialize(fullPath);
         }
-        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        catch (Exception ex) when (IsCorruptionException(ex))
         {
             var backupPath = BackupCorruptDatabaseFiles(fullPath);
             RecoveredFromCorruption = true;
             BackupFilePath = backupPath;
-            _connection = OpenAndInitialize(fullPath);
+            (_connection, _freqByPinyin, _customWordsSnapshot) = OpenAndInitialize(fullPath);
         }
     }
 
@@ -54,36 +68,11 @@ public sealed class UserLexiconStore : IUserLexiconStore
         var normalized = DictionaryRepository.NormalizePinyinPhrase(pinyinPlain);
         if (normalized.Length == 0)
         {
-            return new Dictionary<string, UserFreqEntry>(0, StringComparer.Ordinal);
+            return EmptyFreqMap;
         }
 
-        lock (_sync)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = """
-                SELECT phrase, pinyin_plain, use_count, last_used_utc
-                FROM user_freq
-                WHERE pinyin_plain = $p
-                ORDER BY use_count DESC
-                """;
-            cmd.Parameters.AddWithValue("$p", normalized);
-
-            var result = new Dictionary<string, UserFreqEntry>(StringComparer.Ordinal);
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                var phrase = reader.GetString(0);
-                result[phrase] = new UserFreqEntry(
-                    Phrase: phrase,
-                    PinyinPlain: reader.GetString(1),
-                    UseCount: reader.GetInt32(2),
-                    LastUsedUtc: reader.GetInt64(3));
-            }
-
-            return result;
-        }
+        var snapshot = _freqByPinyin;
+        return snapshot.TryGetValue(normalized, out var entries) ? entries : EmptyFreqMap;
     }
 
     /// <inheritdoc />
@@ -100,35 +89,65 @@ public sealed class UserLexiconStore : IUserLexiconStore
 
         var timestamp = utcSeconds ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
-        lock (_sync)
+        lock (_writeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = """
-                INSERT INTO user_freq (phrase, pinyin_plain, use_count, last_used_utc)
-                VALUES ($phrase, $pinyin, 1, $utc)
-                ON CONFLICT(phrase, pinyin_plain) DO UPDATE SET
-                    use_count = use_count + 1,
-                    last_used_utc = excluded.last_used_utc
-                """;
-            cmd.Parameters.AddWithValue("$phrase", cleanPhrase);
-            cmd.Parameters.AddWithValue("$pinyin", normalizedPinyin);
-            cmd.Parameters.AddWithValue("$utc", timestamp);
-            cmd.ExecuteNonQuery();
+            int updatedUseCount;
+            long updatedLastUsedUtc;
+            using (var cmd = _connection.CreateCommand())
+            {
+                cmd.CommandText = """
+                    INSERT INTO user_freq (phrase, pinyin_plain, use_count, last_used_utc)
+                    VALUES ($phrase, $pinyin, 1, $utc)
+                    ON CONFLICT(phrase, pinyin_plain) DO UPDATE SET
+                        use_count = use_count + 1,
+                        last_used_utc = excluded.last_used_utc
+                    RETURNING use_count, last_used_utc
+                    """;
+                cmd.Parameters.AddWithValue("$phrase", cleanPhrase);
+                cmd.Parameters.AddWithValue("$pinyin", normalizedPinyin);
+                cmd.Parameters.AddWithValue("$utc", timestamp);
+
+                using var reader = cmd.ExecuteReader();
+                reader.Read();
+                updatedUseCount = reader.GetInt32(0);
+                updatedLastUsedUtc = reader.GetInt64(1);
+            }
+
+            var updatedEntry = new UserFreqEntry(cleanPhrase, normalizedPinyin, updatedUseCount, updatedLastUsedUtc);
+            var freqMap = _freqByPinyin;
+            Dictionary<string, UserFreqEntry> nextBucket;
+            if (freqMap.TryGetValue(normalizedPinyin, out var existingBucket))
+            {
+                nextBucket = new Dictionary<string, UserFreqEntry>(existingBucket.Count + 1, StringComparer.Ordinal);
+                foreach (var (k, v) in existingBucket)
+                {
+                    nextBucket[k] = v;
+                }
+            }
+            else
+            {
+                nextBucket = new Dictionary<string, UserFreqEntry>(1, StringComparer.Ordinal);
+            }
+
+            nextBucket[cleanPhrase] = updatedEntry;
+            freqMap[normalizedPinyin] = new ReadOnlyDictionary<string, UserFreqEntry>(nextBucket);
         }
     }
 
     /// <inheritdoc />
     public void ClearHistory()
     {
-        lock (_sync)
+        lock (_writeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             using var cmd = _connection.CreateCommand();
             cmd.CommandText = "DELETE FROM user_freq;";
             cmd.ExecuteNonQuery();
+
+            _freqByPinyin = new ConcurrentDictionary<string, IReadOnlyDictionary<string, UserFreqEntry>>(StringComparer.Ordinal);
         }
     }
 
@@ -143,61 +162,39 @@ public sealed class UserLexiconStore : IUserLexiconStore
             return Array.Empty<CustomWord>();
         }
 
-        lock (_sync)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = """
-                SELECT id, pinyin_plain, phrase, hanviet, meaning_vi, priority
-                FROM custom_words
-                WHERE pinyin_plain = $p
-                ORDER BY priority DESC, id DESC
-                """;
-            cmd.Parameters.AddWithValue("$p", normalized);
-
-            return ReadCustomWords(cmd);
-        }
+        var snapshot = _customWordsSnapshot;
+        return snapshot.ByPinyin.TryGetValue(normalized, out var words) ? words : Array.Empty<CustomWord>();
     }
 
     /// <inheritdoc />
     public IReadOnlyList<CustomWord> GetAllCustomWords(string? search = null)
     {
-        lock (_sync)
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var allWords = _customWordsSnapshot.All;
+        if (string.IsNullOrWhiteSpace(search))
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = """
-                SELECT id, pinyin_plain, phrase, hanviet, meaning_vi, priority
-                FROM custom_words
-                ORDER BY priority DESC, id DESC
-                """;
-
-            var allWords = ReadCustomWords(cmd);
-            if (string.IsNullOrWhiteSpace(search))
-            {
-                return allWords;
-            }
-
-            var term = search.Trim();
-            var normalizedPinyinTerm = DictionaryRepository.NormalizePinyinPhrase(term);
-            var filtered = new List<CustomWord>(allWords.Count);
-
-            foreach (var word in allWords)
-            {
-                if (word.PinyinPlain.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || (normalizedPinyinTerm.Length > 0 && word.PinyinPlain.Contains(normalizedPinyinTerm, StringComparison.OrdinalIgnoreCase))
-                    || word.Phrase.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || word.HanViet.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || word.MeaningVi.Contains(term, StringComparison.OrdinalIgnoreCase))
-                {
-                    filtered.Add(word);
-                }
-            }
-
-            return filtered;
+            return allWords;
         }
+
+        var term = search.Trim();
+        var normalizedPinyinTerm = DictionaryRepository.NormalizePinyinPhrase(term);
+        var filtered = new List<CustomWord>(allWords.Count);
+
+        for (var i = 0; i < allWords.Count; i++)
+        {
+            var word = allWords[i];
+            if (word.PinyinPlain.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (normalizedPinyinTerm.Length > 0 && word.PinyinPlain.Contains(normalizedPinyinTerm, StringComparison.OrdinalIgnoreCase))
+                || word.Phrase.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || word.HanViet.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || word.MeaningVi.Contains(term, StringComparison.OrdinalIgnoreCase))
+            {
+                filtered.Add(word);
+            }
+        }
+
+        return filtered;
     }
 
     /// <inheritdoc />
@@ -221,23 +218,29 @@ public sealed class UserLexiconStore : IUserLexiconStore
         var hanViet = word.HanViet?.Trim() ?? string.Empty;
         var meaningVi = word.MeaningVi?.Trim() ?? string.Empty;
 
-        lock (_sync)
+        lock (_writeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = """
-                INSERT INTO custom_words (pinyin_plain, phrase, hanviet, meaning_vi, priority)
-                VALUES ($pinyin, $phrase, $hanviet, $meaning, $priority);
-                SELECT last_insert_rowid();
-                """;
-            cmd.Parameters.AddWithValue("$pinyin", normalizedPinyin);
-            cmd.Parameters.AddWithValue("$phrase", cleanPhrase);
-            cmd.Parameters.AddWithValue("$hanviet", hanViet);
-            cmd.Parameters.AddWithValue("$meaning", meaningVi);
-            cmd.Parameters.AddWithValue("$priority", word.Priority);
+            long id;
+            using (var cmd = _connection.CreateCommand())
+            {
+                cmd.CommandText = """
+                    INSERT INTO custom_words (pinyin_plain, phrase, hanviet, meaning_vi, priority)
+                    VALUES ($pinyin, $phrase, $hanviet, $meaning, $priority);
+                    SELECT last_insert_rowid();
+                    """;
+                cmd.Parameters.AddWithValue("$pinyin", normalizedPinyin);
+                cmd.Parameters.AddWithValue("$phrase", cleanPhrase);
+                cmd.Parameters.AddWithValue("$hanviet", hanViet);
+                cmd.Parameters.AddWithValue("$meaning", meaningVi);
+                cmd.Parameters.AddWithValue("$priority", word.Priority);
 
-            return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+                id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+
+            _customWordsSnapshot = LoadCustomWordsSnapshotNoLock(_connection);
+            return id;
         }
     }
 
@@ -267,41 +270,49 @@ public sealed class UserLexiconStore : IUserLexiconStore
         var hanViet = word.HanViet?.Trim() ?? string.Empty;
         var meaningVi = word.MeaningVi?.Trim() ?? string.Empty;
 
-        lock (_sync)
+        lock (_writeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = """
-                UPDATE custom_words
-                SET pinyin_plain = $pinyin,
-                    phrase = $phrase,
-                    hanviet = $hanviet,
-                    meaning_vi = $meaning,
-                    priority = $priority
-                WHERE id = $id
-                """;
-            cmd.Parameters.AddWithValue("$pinyin", normalizedPinyin);
-            cmd.Parameters.AddWithValue("$phrase", cleanPhrase);
-            cmd.Parameters.AddWithValue("$hanviet", hanViet);
-            cmd.Parameters.AddWithValue("$meaning", meaningVi);
-            cmd.Parameters.AddWithValue("$priority", word.Priority);
-            cmd.Parameters.AddWithValue("$id", word.Id);
-            cmd.ExecuteNonQuery();
+            using (var cmd = _connection.CreateCommand())
+            {
+                cmd.CommandText = """
+                    UPDATE custom_words
+                    SET pinyin_plain = $pinyin,
+                        phrase = $phrase,
+                        hanviet = $hanviet,
+                        meaning_vi = $meaning,
+                        priority = $priority
+                    WHERE id = $id
+                    """;
+                cmd.Parameters.AddWithValue("$pinyin", normalizedPinyin);
+                cmd.Parameters.AddWithValue("$phrase", cleanPhrase);
+                cmd.Parameters.AddWithValue("$hanviet", hanViet);
+                cmd.Parameters.AddWithValue("$meaning", meaningVi);
+                cmd.Parameters.AddWithValue("$priority", word.Priority);
+                cmd.Parameters.AddWithValue("$id", word.Id);
+                cmd.ExecuteNonQuery();
+            }
+
+            _customWordsSnapshot = LoadCustomWordsSnapshotNoLock(_connection);
         }
     }
 
     /// <inheritdoc />
     public void DeleteCustomWord(long id)
     {
-        lock (_sync)
+        lock (_writeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            using var cmd = _connection.CreateCommand();
-            cmd.CommandText = "DELETE FROM custom_words WHERE id = $id";
-            cmd.Parameters.AddWithValue("$id", id);
-            cmd.ExecuteNonQuery();
+            using (var cmd = _connection.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM custom_words WHERE id = $id";
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.ExecuteNonQuery();
+            }
+
+            _customWordsSnapshot = LoadCustomWordsSnapshotNoLock(_connection);
         }
     }
 
@@ -322,103 +333,106 @@ public sealed class UserLexiconStore : IUserLexiconStore
             return 0;
         }
 
-        var startIndex = 0;
-        if (IsHeaderRow(records[0]))
-        {
-            startIndex = 1;
-        }
+        var startIndex = IsHeaderRow(records[0]) ? 1 : 0;
 
-        lock (_sync)
+        lock (_writeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            using var tx = _connection.BeginTransaction();
-
-            using var findCmd = _connection.CreateCommand();
-            findCmd.Transaction = tx;
-            findCmd.CommandText = """
-                SELECT id
-                FROM custom_words
-                WHERE pinyin_plain = $pinyin AND phrase = $phrase
-                LIMIT 1
-                """;
-            var pFindPinyin = findCmd.Parameters.Add("$pinyin", SqliteType.Text);
-            var pFindPhrase = findCmd.Parameters.Add("$phrase", SqliteType.Text);
-
-            using var insertCmd = _connection.CreateCommand();
-            insertCmd.Transaction = tx;
-            insertCmd.CommandText = """
-                INSERT INTO custom_words (pinyin_plain, phrase, hanviet, meaning_vi, priority)
-                VALUES ($pinyin, $phrase, $hanviet, $meaning, $priority)
-                """;
-            var pInsPinyin = insertCmd.Parameters.Add("$pinyin", SqliteType.Text);
-            var pInsPhrase = insertCmd.Parameters.Add("$phrase", SqliteType.Text);
-            var pInsHanViet = insertCmd.Parameters.Add("$hanviet", SqliteType.Text);
-            var pInsMeaning = insertCmd.Parameters.Add("$meaning", SqliteType.Text);
-            var pInsPriority = insertCmd.Parameters.Add("$priority", SqliteType.Integer);
-
-            using var updateCmd = _connection.CreateCommand();
-            updateCmd.Transaction = tx;
-            updateCmd.CommandText = """
-                UPDATE custom_words
-                SET hanviet = $hanviet,
-                    meaning_vi = $meaning,
-                    priority = $priority
-                WHERE id = $id
-                """;
-            var pUpdHanViet = updateCmd.Parameters.Add("$hanviet", SqliteType.Text);
-            var pUpdMeaning = updateCmd.Parameters.Add("$meaning", SqliteType.Text);
-            var pUpdPriority = updateCmd.Parameters.Add("$priority", SqliteType.Integer);
-            var pUpdId = updateCmd.Parameters.Add("$id", SqliteType.Integer);
-
             var importedCount = 0;
-            for (var i = startIndex; i < records.Count; i++)
+            using (var tx = _connection.BeginTransaction())
             {
-                var row = records[i];
-                if (row.Count < 2)
+                using var findCmd = _connection.CreateCommand();
+                findCmd.Transaction = tx;
+                findCmd.CommandText = """
+                    SELECT id
+                    FROM custom_words
+                    WHERE pinyin_plain = $pinyin AND phrase = $phrase
+                    LIMIT 1
+                    """;
+                var pFindPinyin = findCmd.Parameters.Add("$pinyin", SqliteType.Text);
+                var pFindPhrase = findCmd.Parameters.Add("$phrase", SqliteType.Text);
+
+                using var insertCmd = _connection.CreateCommand();
+                insertCmd.Transaction = tx;
+                insertCmd.CommandText = """
+                    INSERT INTO custom_words (pinyin_plain, phrase, hanviet, meaning_vi, priority)
+                    VALUES ($pinyin, $phrase, $hanviet, $meaning, $priority)
+                    """;
+                var pInsPinyin = insertCmd.Parameters.Add("$pinyin", SqliteType.Text);
+                var pInsPhrase = insertCmd.Parameters.Add("$phrase", SqliteType.Text);
+                var pInsHanViet = insertCmd.Parameters.Add("$hanviet", SqliteType.Text);
+                var pInsMeaning = insertCmd.Parameters.Add("$meaning", SqliteType.Text);
+                var pInsPriority = insertCmd.Parameters.Add("$priority", SqliteType.Integer);
+
+                using var updateCmd = _connection.CreateCommand();
+                updateCmd.Transaction = tx;
+                updateCmd.CommandText = """
+                    UPDATE custom_words
+                    SET hanviet = $hanviet,
+                        meaning_vi = $meaning,
+                        priority = $priority
+                    WHERE id = $id
+                    """;
+                var pUpdHanViet = updateCmd.Parameters.Add("$hanviet", SqliteType.Text);
+                var pUpdMeaning = updateCmd.Parameters.Add("$meaning", SqliteType.Text);
+                var pUpdPriority = updateCmd.Parameters.Add("$priority", SqliteType.Integer);
+                var pUpdId = updateCmd.Parameters.Add("$id", SqliteType.Integer);
+
+                for (var i = startIndex; i < records.Count; i++)
                 {
-                    continue;
+                    var row = records[i];
+                    if (row.Count < 2)
+                    {
+                        continue;
+                    }
+
+                    var pinyin = DictionaryRepository.NormalizePinyinPhrase(row[0]);
+                    var phrase = row[1].Trim();
+                    if (pinyin.Length == 0 || phrase.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    var hanViet = row.Count > 2 ? row[2].Trim() : string.Empty;
+                    var meaningVi = row.Count > 3 ? row[3].Trim() : string.Empty;
+                    var priority = row.Count > 4 && int.TryParse(row[4].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedPriority)
+                        ? parsedPriority
+                        : 100;
+
+                    pFindPinyin.Value = pinyin;
+                    pFindPhrase.Value = phrase;
+                    var existingIdObj = findCmd.ExecuteScalar();
+
+                    if (existingIdObj is not null and not DBNull)
+                    {
+                        pUpdHanViet.Value = hanViet;
+                        pUpdMeaning.Value = meaningVi;
+                        pUpdPriority.Value = priority;
+                        pUpdId.Value = Convert.ToInt64(existingIdObj, CultureInfo.InvariantCulture);
+                        updateCmd.ExecuteNonQuery();
+                    }
+                    else
+                    {
+                        pInsPinyin.Value = pinyin;
+                        pInsPhrase.Value = phrase;
+                        pInsHanViet.Value = hanViet;
+                        pInsMeaning.Value = meaningVi;
+                        pInsPriority.Value = priority;
+                        insertCmd.ExecuteNonQuery();
+                    }
+
+                    importedCount++;
                 }
 
-                var pinyin = DictionaryRepository.NormalizePinyinPhrase(row[0]);
-                var phrase = row[1].Trim();
-                if (pinyin.Length == 0 || phrase.Length == 0)
-                {
-                    continue;
-                }
-
-                var hanViet = row.Count > 2 ? row[2].Trim() : string.Empty;
-                var meaningVi = row.Count > 3 ? row[3].Trim() : string.Empty;
-                var priority = row.Count > 4 && int.TryParse(row[4].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedPriority)
-                    ? parsedPriority
-                    : 100;
-
-                pFindPinyin.Value = pinyin;
-                pFindPhrase.Value = phrase;
-                var existingIdObj = findCmd.ExecuteScalar();
-
-                if (existingIdObj is not null and not DBNull)
-                {
-                    pUpdHanViet.Value = hanViet;
-                    pUpdMeaning.Value = meaningVi;
-                    pUpdPriority.Value = priority;
-                    pUpdId.Value = Convert.ToInt64(existingIdObj, CultureInfo.InvariantCulture);
-                    updateCmd.ExecuteNonQuery();
-                }
-                else
-                {
-                    pInsPinyin.Value = pinyin;
-                    pInsPhrase.Value = phrase;
-                    pInsHanViet.Value = hanViet;
-                    pInsMeaning.Value = meaningVi;
-                    pInsPriority.Value = priority;
-                    insertCmd.ExecuteNonQuery();
-                }
-
-                importedCount++;
+                tx.Commit();
             }
 
-            tx.Commit();
+            if (importedCount > 0)
+            {
+                _customWordsSnapshot = LoadCustomWordsSnapshotNoLock(_connection);
+            }
+
             return importedCount;
         }
     }
@@ -450,7 +464,7 @@ public sealed class UserLexiconStore : IUserLexiconStore
     /// <inheritdoc />
     public void Dispose()
     {
-        lock (_sync)
+        lock (_writeLock)
         {
             if (_disposed)
             {
@@ -462,7 +476,15 @@ public sealed class UserLexiconStore : IUserLexiconStore
         }
     }
 
-    private static SqliteConnection OpenAndInitialize(string fullPath)
+    private static bool IsCorruptionException(Exception ex)
+        => ex is InvalidDataException
+           || (ex is SqliteException se && se.SqliteErrorCode is SqliteCorruptErrorCode or SqliteFormatErrorCode or SqliteNotADbErrorCode);
+
+    private static (
+        SqliteConnection Connection,
+        ConcurrentDictionary<string, IReadOnlyDictionary<string, UserFreqEntry>> Frequencies,
+        CustomWordsSnapshot CustomWords)
+        OpenAndInitialize(string fullPath)
     {
         ValidateSqliteHeaderIfNonEmpty(fullPath);
 
@@ -510,13 +532,10 @@ public sealed class UserLexiconStore : IUserLexiconStore
                 schemaCmd.ExecuteNonQuery();
             }
 
-            using (var probeCmd = connection.CreateCommand())
-            {
-                probeCmd.CommandText = "SELECT (SELECT COUNT(*) FROM user_freq) + (SELECT COUNT(*) FROM custom_words);";
-                _ = probeCmd.ExecuteScalar();
-            }
+            var frequencies = LoadFrequenciesSnapshotNoLock(connection);
+            var customWords = LoadCustomWordsSnapshotNoLock(connection);
 
-            return connection;
+            return (connection, frequencies, customWords);
         }
         catch
         {
@@ -546,8 +565,8 @@ public sealed class UserLexiconStore : IUserLexiconStore
         Span<byte> header = stackalloc byte[SqliteMagicHeader.Length];
         using (var fs = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
-            var bytesRead = fs.Read(header);
-            if (bytesRead < SqliteMagicHeader.Length || !header.SequenceEqual(SqliteMagicHeader))
+            fs.ReadExactly(header);
+            if (!header.SequenceEqual(SqliteMagicHeader))
             {
                 throw new InvalidDataException("Existing database file does not start with the SQLite 3 magic header.");
             }
@@ -590,6 +609,7 @@ public sealed class UserLexiconStore : IUserLexiconStore
 
         MoveSidecarIfExists(fullPath + "-wal", backupPath + "-wal");
         MoveSidecarIfExists(fullPath + "-shm", backupPath + "-shm");
+        MoveSidecarIfExists(fullPath + "-journal", backupPath + "-journal");
 
         return backupPath;
     }
@@ -609,22 +629,102 @@ public sealed class UserLexiconStore : IUserLexiconStore
         File.Move(sourcePath, destinationPath);
     }
 
-    private static IReadOnlyList<CustomWord> ReadCustomWords(SqliteCommand cmd)
+    private static ConcurrentDictionary<string, IReadOnlyDictionary<string, UserFreqEntry>> LoadFrequenciesSnapshotNoLock(
+        SqliteConnection connection)
     {
-        var results = new List<CustomWord>();
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        var grouped = new Dictionary<string, Dictionary<string, UserFreqEntry>>(StringComparer.Ordinal);
+
+        using (var cmd = connection.CreateCommand())
         {
-            results.Add(new CustomWord(
-                Id: reader.GetInt64(0),
-                PinyinPlain: reader.GetString(1),
-                Phrase: reader.GetString(2),
-                HanViet: reader.GetString(3),
-                MeaningVi: reader.GetString(4),
-                Priority: reader.GetInt32(5)));
+            cmd.CommandText = """
+                SELECT phrase, pinyin_plain, use_count, last_used_utc
+                FROM user_freq
+                ORDER BY use_count DESC
+                """;
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var phrase = reader.GetString(0);
+                var pinyin = DictionaryRepository.NormalizePinyinPhrase(reader.GetString(1));
+                if (pinyin.Length == 0)
+                {
+                    continue;
+                }
+
+                var entry = new UserFreqEntry(
+                    Phrase: phrase,
+                    PinyinPlain: pinyin,
+                    UseCount: reader.GetInt32(2),
+                    LastUsedUtc: reader.GetInt64(3));
+
+                if (!grouped.TryGetValue(pinyin, out var bucket))
+                {
+                    bucket = new Dictionary<string, UserFreqEntry>(StringComparer.Ordinal);
+                    grouped[pinyin] = bucket;
+                }
+
+                bucket[phrase] = entry;
+            }
         }
 
-        return results;
+        var snapshot = new ConcurrentDictionary<string, IReadOnlyDictionary<string, UserFreqEntry>>(StringComparer.Ordinal);
+        foreach (var (pinyin, bucket) in grouped)
+        {
+            snapshot[pinyin] = new ReadOnlyDictionary<string, UserFreqEntry>(bucket);
+        }
+
+        return snapshot;
+    }
+
+    private static CustomWordsSnapshot LoadCustomWordsSnapshotNoLock(SqliteConnection connection)
+    {
+        var allList = new List<CustomWord>();
+        var byPinyinMutable = new Dictionary<string, List<CustomWord>>(StringComparer.Ordinal);
+
+        using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = """
+                SELECT id, pinyin_plain, phrase, hanviet, meaning_vi, priority
+                FROM custom_words
+                ORDER BY priority DESC, id DESC
+                """;
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var normalizedPinyin = DictionaryRepository.NormalizePinyinPhrase(reader.GetString(1));
+                var word = new CustomWord(
+                    Id: reader.GetInt64(0),
+                    PinyinPlain: normalizedPinyin,
+                    Phrase: reader.GetString(2),
+                    HanViet: reader.GetString(3),
+                    MeaningVi: reader.GetString(4),
+                    Priority: reader.GetInt32(5));
+
+                allList.Add(word);
+
+                if (!byPinyinMutable.TryGetValue(normalizedPinyin, out var bucket))
+                {
+                    bucket = new List<CustomWord>(2);
+                    byPinyinMutable[normalizedPinyin] = bucket;
+                }
+
+                bucket.Add(word);
+            }
+        }
+
+        var allFrozen = allList.Count == 0
+            ? (IReadOnlyList<CustomWord>)Array.Empty<CustomWord>()
+            : Array.AsReadOnly(allList.ToArray());
+
+        var byPinyinFrozen = new Dictionary<string, IReadOnlyList<CustomWord>>(byPinyinMutable.Count, StringComparer.Ordinal);
+        foreach (var (pinyin, list) in byPinyinMutable)
+        {
+            byPinyinFrozen[pinyin] = Array.AsReadOnly(list.ToArray());
+        }
+
+        return new CustomWordsSnapshot(allFrozen, byPinyinFrozen);
     }
 
     private static void AppendCsvField(StringBuilder sb, string value)
@@ -757,4 +857,8 @@ public sealed class UserLexiconStore : IUserLexiconStore
 
         return rows;
     }
+
+    private sealed record CustomWordsSnapshot(
+        IReadOnlyList<CustomWord> All,
+        Dictionary<string, IReadOnlyList<CustomWord>> ByPinyin);
 }

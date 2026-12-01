@@ -21,7 +21,7 @@ public sealed class DictionaryRepository : IDictionaryRepository
     private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cacheMap;
     private readonly LinkedList<CacheEntry> _lruList = new();
 
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public DictionaryRepository(string dbPath, int cacheCapacity = 4096)
     {

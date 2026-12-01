@@ -389,7 +389,77 @@ public sealed class StorageTests : IDisposable
             _ = repo.GetCharReadings("ni");
         }
         sw.Stop();
-        Assert.True(sw.Elapsed.TotalMilliseconds / 100.0 < 5.0, $"Expected < 5ms per lookup, got {sw.Elapsed.TotalMilliseconds / 100.0:F3}ms");
+        Assert.True(sw.Elapsed.TotalMilliseconds / 100.0 < 5.0, $"Expected < 5ms per hot lookup, got {sw.Elapsed.TotalMilliseconds / 100.0:F3}ms");
+    }
+
+    [Fact]
+    public void DictionaryRepository_CompiledDictionary_UncachedColdLookupsStayFast()
+    {
+        var compiledPath = TryFindCompiledDictionaryPath();
+        if (compiledPath is null)
+        {
+            return;
+        }
+
+        using IDictionaryRepository repo = new DictionaryRepository(compiledPath);
+
+        // Warm up SQLite page cache once, then measure strictly distinct uncached queries
+        _ = repo.QueryByPinyin("a");
+
+        var coldPinyinQueries = new[]
+        {
+            "wo men", "zhong guo", "bei jing", "shang hai", "xue xi",
+            "dian nao", "peng you", "gong zuo", "shi jian", "wen ti"
+        };
+
+        var coldMixedQueries = new SyllableToken[][]
+        {
+            [new("sh", true, 0, 2), new("h", true, 2, 1)],
+            [new("ch", true, 0, 2), new("f", true, 2, 1)],
+            [new("zh", true, 0, 2), new("w", true, 2, 1)],
+            [new("ni", false, 0, 2), new("h", true, 2, 1)],
+            [new("zhon", true, 0, 4), new("g", true, 4, 1)]
+        };
+
+        var sw = Stopwatch.StartNew();
+        foreach (var q in coldPinyinQueries)
+        {
+            var results = repo.QueryByPinyin(q);
+            Assert.NotEmpty(results);
+        }
+
+        foreach (var tokens in coldMixedQueries)
+        {
+            var results = repo.QueryByMixedTokens(tokens);
+            Assert.NotEmpty(results);
+        }
+        sw.Stop();
+
+        var totalQueries = coldPinyinQueries.Length + coldMixedQueries.Length;
+        var avgMs = sw.Elapsed.TotalMilliseconds / totalQueries;
+        Assert.True(avgMs < 5.0, $"Expected < 5ms average cold lookup across {totalQueries} distinct queries, got {avgMs:F3}ms");
+    }
+
+    [Fact]
+    public void DictionaryRepository_ArgumentValidationAndDisposeContract_BehaveCorrectly()
+    {
+        using var fixture = new TestDictionaryFixture();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DictionaryRepository(fixture.DbPath, cacheCapacity: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DictionaryRepository(fixture.DbPath, cacheCapacity: -10));
+
+        var repo = new DictionaryRepository(fixture.DbPath);
+        Assert.Throws<ArgumentNullException>(() => repo.QueryByMixedTokens(null!));
+
+        // Double Dispose must be idempotent
+        repo.Dispose();
+        repo.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => repo.QueryByPinyin("ni hao"));
+        Assert.Throws<ObjectDisposedException>(() => repo.QueryByInitials("n h", 2));
+        Assert.Throws<ObjectDisposedException>(() => repo.QueryByMixedTokens(new[] { new SyllableToken("ni", false, 0, 2) }));
+        Assert.Throws<ObjectDisposedException>(() => repo.GetCharReadings("ni"));
+        Assert.Throws<ObjectDisposedException>(() => repo.GetBestReadingForChar("你"));
     }
 
     // -------------------------------------------------------------------------
@@ -553,6 +623,8 @@ public sealed class StorageTests : IDisposable
         var corruptPayload = Encoding.UTF8.GetBytes("NOT A SQLITE DB");
         File.WriteAllBytes(dbPath, corruptPayload);
         File.WriteAllBytes(dbPath + "-wal", Encoding.UTF8.GetBytes("STALE WAL"));
+        File.WriteAllBytes(dbPath + "-shm", Encoding.UTF8.GetBytes("STALE SHM"));
+        File.WriteAllBytes(dbPath + "-journal", Encoding.UTF8.GetBytes("STALE JOURNAL"));
 
         using IUserLexiconStore store = new UserLexiconStore(dbPath);
 
@@ -562,6 +634,9 @@ public sealed class StorageTests : IDisposable
         Assert.True(File.Exists(store.BackupFilePath));
         Assert.Equal(corruptPayload, File.ReadAllBytes(store.BackupFilePath));
         Assert.True(File.Exists(store.BackupFilePath + "-wal"));
+        Assert.True(File.Exists(store.BackupFilePath + "-shm"));
+        Assert.True(File.Exists(store.BackupFilePath + "-journal"));
+        Assert.False(File.Exists(dbPath + "-journal"));
 
         // Recovered database must be fully usable
         var id = store.AddCustomWord(new CustomWord(0, "ni hao", "你好世界", "nễ hảo thế giới", "xin chào thế giới", 150));
@@ -624,5 +699,165 @@ public sealed class StorageTests : IDisposable
 
         var freqs = store.GetFrequenciesByPinyin("ni hao");
         Assert.Equal(40, freqs["你好"].UseCount);
+    }
+
+    [Fact]
+    public void UserLexiconStore_ReopenAfterDispose_PreservesUserFreqAndCustomWordsAcrossWal()
+    {
+        var dbPath = CreateTempPath("durable_wal.db");
+        long addedId;
+
+        using (IUserLexiconStore first = new UserLexiconStore(dbPath))
+        {
+            addedId = first.AddCustomWord(new CustomWord(0, "pyv", "拼音越", "phiên âm việt", "bộ gõ", 320));
+            first.AddCustomWord(new CustomWord(0, "ni hao", "你好呀", "nễ hảo nha", "chào bạn", 150));
+            first.RecordUsage("拟好", "ni hao", utcSeconds: 1_700_010_000);
+            first.RecordUsage("拟好", "ni hao", utcSeconds: 1_700_010_050);
+            first.RecordUsage("中国", "zhong guo", utcSeconds: 1_700_010_100);
+        }
+
+        using IUserLexiconStore reopened = new UserLexiconStore(dbPath);
+        Assert.False(reopened.RecoveredFromCorruption);
+        Assert.Null(reopened.BackupFilePath);
+
+        var niHaoFreq = reopened.GetFrequenciesByPinyin("ni hao");
+        Assert.Equal(2, niHaoFreq["拟好"].UseCount);
+        Assert.Equal(1_700_010_050, niHaoFreq["拟好"].LastUsedUtc);
+
+        var zgFreq = reopened.GetFrequenciesByPinyin("zhong guo");
+        Assert.Equal(1, zgFreq["中国"].UseCount);
+
+        var allWords = reopened.GetAllCustomWords();
+        Assert.Equal(2, allWords.Count);
+        Assert.Equal(addedId, allWords[0].Id);
+        Assert.Equal("拼音越", allWords[0].Phrase);
+        Assert.Equal(320, allWords[0].Priority);
+        Assert.Single(reopened.GetCustomWordsByPinyin("pyv"));
+    }
+
+    [Fact]
+    public void UserLexiconStore_ImportCsv_HandlesHeaderlessTwoColumnAndInvalidPriorityFallback()
+    {
+        var dbPath = CreateTempPath("csv_headerless.db");
+        using IUserLexiconStore store = new UserLexiconStore(dbPath);
+
+        var csv = """
+            ni hao,你好呀
+            lv se,绿茶,lục trà,trà xanh,NOT_A_NUMBER
+            lv se,绿茶,lục trà mới,trà xanh thượng hạng,275
+            """;
+
+        var imported = store.ImportCustomWordsCsv(csv);
+        Assert.Equal(3, imported);
+
+        var all = store.GetAllCustomWords();
+        Assert.Equal(2, all.Count);
+
+        // Updated upsert row (priority 275) appears first
+        Assert.Equal("绿茶", all[0].Phrase);
+        Assert.Equal("lục trà mới", all[0].HanViet);
+        Assert.Equal("trà xanh thượng hạng", all[0].MeaningVi);
+        Assert.Equal(275, all[0].Priority);
+
+        // Headerless 2-column row defaults hanviet/meaning to empty and priority to 100
+        Assert.Equal("你好呀", all[1].Phrase);
+        Assert.Equal(string.Empty, all[1].HanViet);
+        Assert.Equal(string.Empty, all[1].MeaningVi);
+        Assert.Equal(100, all[1].Priority);
+
+        // Explicit invalid priority fallback without subsequent overwrite
+        var fallbackCount = store.ImportCustomWordsCsv("ce shi,测试,trắc thí,thử nghiệm,invalid_int");
+        Assert.Equal(1, fallbackCount);
+        var ceShi = Assert.Single(store.GetCustomWordsByPinyin("ce shi"));
+        Assert.Equal(100, ceShi.Priority);
+    }
+
+    [Fact]
+    public void UserLexiconStore_NonCorruptionSqliteError_DoesNotQuarantineHealthyDatabase()
+    {
+        var dbPath = CreateTempPath("readonly_healthy.db");
+        var dir = Path.GetDirectoryName(dbPath)!;
+
+        // Create a healthy valid SQLite database with partial schema so UserLexiconStore's
+        // CREATE TABLE IF NOT EXISTS custom_words must perform a write and hits SQLITE_READONLY (8)
+        var connStr = new SqliteConnectionStringBuilder
+        {
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false
+        }.ToString();
+        using (var conn = new SqliteConnection(connStr))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE user_freq (
+                    phrase        TEXT    NOT NULL,
+                    pinyin_plain  TEXT    NOT NULL,
+                    use_count     INTEGER NOT NULL DEFAULT 1,
+                    last_used_utc INTEGER NOT NULL,
+                    PRIMARY KEY (phrase, pinyin_plain)
+                );
+                INSERT INTO user_freq (phrase, pinyin_plain, use_count, last_used_utc)
+                VALUES ('你好', 'ni hao', 7, 1700020000);
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        // Mark DB file read-only so SQLite fails with SQLITE_READONLY (8), which is NOT corruption
+        File.SetAttributes(dbPath, FileAttributes.ReadOnly);
+        try
+        {
+            var ex = Assert.Throws<SqliteException>(() => new UserLexiconStore(dbPath));
+            Assert.Equal(8, ex.SqliteErrorCode); // SQLITE_READONLY
+
+            // Healthy DB must NOT be moved/quarantined to a .bak.* file
+            Assert.Empty(Directory.GetFiles(dir, "*.bak.*"));
+            Assert.True(File.Exists(dbPath));
+        }
+        finally
+        {
+            File.SetAttributes(dbPath, FileAttributes.Normal);
+        }
+
+        // Once writable again, original data is completely intact and custom_words schema completes cleanly
+        using IUserLexiconStore reopened = new UserLexiconStore(dbPath);
+        Assert.False(reopened.RecoveredFromCorruption);
+        Assert.Null(reopened.BackupFilePath);
+        Assert.Equal(7, reopened.GetFrequenciesByPinyin("ni hao")["你好"].UseCount);
+    }
+
+    [Fact]
+    public void UserLexiconStore_ArgumentValidationAndDisposeContract_BehaveCorrectly()
+    {
+        Assert.Throws<ArgumentException>(() => new UserLexiconStore("   "));
+
+        var dbPath = CreateTempPath("validation_dispose.db");
+        var store = new UserLexiconStore(dbPath);
+
+        Assert.Throws<ArgumentNullException>(() => store.AddCustomWord(null!));
+        Assert.Throws<ArgumentException>(() => store.AddCustomWord(new CustomWord(0, "   ", "你好", "", "")));
+        Assert.Throws<ArgumentException>(() => store.AddCustomWord(new CustomWord(0, "ni hao", "   ", "", "")));
+
+        Assert.Throws<ArgumentNullException>(() => store.UpdateCustomWord(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.UpdateCustomWord(new CustomWord(0, "ni hao", "你好", "", "")));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.UpdateCustomWord(new CustomWord(-5, "ni hao", "你好", "", "")));
+        Assert.Throws<ArgumentException>(() => store.UpdateCustomWord(new CustomWord(1, "   ", "你好", "", "")));
+        Assert.Throws<ArgumentException>(() => store.UpdateCustomWord(new CustomWord(1, "ni hao", "   ", "", "")));
+
+        // Double Dispose must be idempotent
+        store.Dispose();
+        store.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => store.GetFrequenciesByPinyin("ni hao"));
+        Assert.Throws<ObjectDisposedException>(() => store.RecordUsage("你好", "ni hao"));
+        Assert.Throws<ObjectDisposedException>(() => store.ClearHistory());
+        Assert.Throws<ObjectDisposedException>(() => store.GetCustomWordsByPinyin("ni hao"));
+        Assert.Throws<ObjectDisposedException>(() => store.GetAllCustomWords());
+        Assert.Throws<ObjectDisposedException>(() => store.AddCustomWord(new CustomWord(0, "ni", "你", "", "")));
+        Assert.Throws<ObjectDisposedException>(() => store.UpdateCustomWord(new CustomWord(1, "ni", "你", "", "")));
+        Assert.Throws<ObjectDisposedException>(() => store.DeleteCustomWord(1));
+        Assert.Throws<ObjectDisposedException>(() => store.ImportCustomWordsCsv("ni,你"));
+        Assert.Throws<ObjectDisposedException>(() => store.ExportCustomWordsCsv());
     }
 }
