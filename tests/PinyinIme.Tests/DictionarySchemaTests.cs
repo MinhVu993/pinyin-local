@@ -94,12 +94,36 @@ public sealed class DictionarySchemaTests
         Assert.Equal("la", la.PinyinTone);
         Assert.DoesNotContain("tượng thanh", la.MeaningVi, StringComparison.OrdinalIgnoreCase);
 
-        // 2. Pronunciation cross-references must not leave truncated "đọc là" fragments
+        // 2. Pronunciation cross-references must not leave truncated stubs, while real "phát âm" glosses are preserved
         var shui = QuerySingleEntry(conn, "谁", "shei");
         Assert.DoesNotContain("đọc là", shui.MeaningVi, StringComparison.OrdinalIgnoreCase);
 
         var xue = QuerySingleEntry(conn, "血", "xue");
         Assert.DoesNotContain("đọc là", xue.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var fayin = QuerySingleEntry(conn, "发音", "fa yin");
+        Assert.Contains("phát âm", fayin.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var yuyin = QuerySingleEntry(conn, "语音", "yu yin");
+        Assert.Contains("phát âm", yuyin.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var duyin = QuerySingleEntry(conn, "读音", "du yin");
+        Assert.Contains("cách phát âm", duyin.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var zaochen = QuerySingleEntry(conn, "早晨", "zao chen");
+        Assert.DoesNotContain("cũng đọc", zaochen.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var zong = QuerySingleEntry(conn, "纵", "zong");
+        Assert.DoesNotContain("cách phát âm", zong.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var zhongkan = QuerySingleEntry(conn, "中看", "zhong kan");
+        Assert.DoesNotContain("cách phát âm", zhongkan.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var zi = QuerySingleEntry(conn, "姊", "zi");
+        Assert.DoesNotContain("cách phát âm", zi.MeaningVi, StringComparison.OrdinalIgnoreCase);
+
+        var linbing = QuerySingleEntry(conn, "淋病", "lin bing");
+        Assert.DoesNotContain("cách phát âm", linbing.MeaningVi, StringComparison.OrdinalIgnoreCase);
 
         // 3. Zero 'xx' CC-CEDICT placeholder syllables in entries or char_readings
         Assert.Equal(0L, ExecuteScalarLong(

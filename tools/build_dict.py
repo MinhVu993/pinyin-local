@@ -52,16 +52,19 @@ PLAIN_SYLLABLE_RE = re.compile(r"^[a-z]+$")
 PAREN_CLASSIFIER_RE = re.compile(r"\(\s*(?:CL|LT|Lượng từ)\s*:[^)]*\)", re.IGNORECASE)
 INLINE_CLASSIFIER_RE = re.compile(r"(?:^|[;,]\s*)(?:CL|LT|Lượng từ)\s*:.*$", re.IGNORECASE)
 PAREN_PRON_RE = re.compile(
-    r"\(\s*(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|tiếng đài loan)\s+)?"
-    r"(?:đọc là|phát âm(?:\s+là)?)\s*\[[^\]]*\][^)]*\)",
+    r"\(\s*(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|luôn|nhưng|ở đài loan|tại đài loan|tiếng đài loan)\s+)?"
+    r"(?:cách\s+(?:phát\s+âm|đọc)|phát\s+âm|đọc)[^()]*?\[[^\]]*\][^)]*\)",
     re.IGNORECASE,
 )
 PRON_GLOSS_RE = re.compile(
-    r"^(?:\([^)]*\)\s*)*(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|tiếng đài loan|ở đài loan|tại đài loan)\s+)?"
-    r"(?:đọc là|phát âm(?:\s+là)?)\b",
+    r"^(?:\([^)]*\)\s*)*(?:"
+    r"(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|hoặc|tiếng đài loan|ở đài loan|tại đài loan)\s+)?(?:đọc\s+là|phát\s+âm\s+là)\b"
+    r"|(?:(?:cũng|khẩu ngữ|thường|văn viết|phương ngữ|hoặc)\s+)?(?:đọc|phát\s+âm)\s*:?\s*\["
+    r"|(?:cách\s+(?:phát\s+âm|đọc)|phát\s+âm)\s+(?:(?:ở|tại)\s+)?(?:đài\s+loan|bắc\s+kinh|khác)\s*(?:là|:)?\s*\["
+    r")",
     re.IGNORECASE,
 )
-TRAILING_PRON_RE = re.compile(r"(?:^|[;,\s])(?:đọc là|phát âm(?:\s+là)?)$", re.IGNORECASE)
+TRAILING_PRON_RE = re.compile(r"(?:^|[;,\s])(?:đọc\s+là|phát\s+âm\s+là)$", re.IGNORECASE)
 PAREN_PINYIN_RE = re.compile(r"\[[^\]]*\]")
 WHITESPACE_RE = re.compile(r"\s+")
 
