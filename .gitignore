@@ -1,0 +1,16 @@
+# Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.cache
+
+# Python & raw dictionary cache
+__pycache__/
+*.pyc
+tools/raw_data/
+
+# OS
+Thumbs.db
+.DS_Store
