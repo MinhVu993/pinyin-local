@@ -1,0 +1,386 @@
+using PinyinIme.App.Services;
+using PinyinIme.Core.Models;
+using PinyinIme.Core.Storage;
+
+namespace PinyinIme.App.ViewModels;
+
+public sealed class SettingsViewModel : ObservableObject
+{
+    private UserSettings _settings;
+    private InputLanguageMode _languageMode;
+    private bool _isSyncing;
+
+    private int _selectedTabIndex;
+    private string _sandboxText = string.Empty;
+
+    public SettingsViewModel(
+        UserSettings initialSettings,
+        InputLanguageMode initialLanguage,
+        IUserLexiconStore userLexicon)
+    {
+        ArgumentNullException.ThrowIfNull(initialSettings);
+        ArgumentNullException.ThrowIfNull(userLexicon);
+
+        _settings = initialSettings.Clone();
+        _settings.Clamp();
+        _languageMode = initialLanguage;
+
+        CustomDict = new CustomDictViewModel(userLexicon);
+        PreviewCandidate = new CandidateViewModel();
+        PreviewCandidate.UpdateSamplePreview(_settings);
+
+        IsRunningAsAdmin = AdminElevationHelper.IsRunningAsAdministrator();
+        AdminStatusText = IsRunningAsAdmin
+            ? "Đang chạy với quyền Administrator (hỗ trợ gõ trong mọi cửa sổ hệ thống)."
+            : "Đang chạy ở quyền người dùng thường. Nếu cần gõ vào cửa sổ Admin (Task Manager, Terminal quyền cao), hãy khởi động lại với quyền Administrator.";
+
+        SelectTabCommand = new RelayCommand<object>(SelectTab);
+        RestartAsAdminCommand = new RelayCommand(() => RestartAsAdminRequested?.Invoke(), () => !IsRunningAsAdmin);
+        ResetAnchorCommand = new RelayCommand(() => ResetAnchorRequested?.Invoke());
+        ToggleLanguageCommand = new RelayCommand(() => ToggleLanguageRequested?.Invoke());
+    }
+
+    public event Action<UserSettings>? SettingsChanged;
+    public event Action? RestartAsAdminRequested;
+    public event Action? ResetAnchorRequested;
+    public event Action? ToggleLanguageRequested;
+
+    public CustomDictViewModel CustomDict { get; }
+
+    public CandidateViewModel PreviewCandidate { get; }
+
+    public IReadOnlyList<int> PageSizeOptions { get; } = [5, 6, 7, 8, 9];
+
+    public RelayCommand<object> SelectTabCommand { get; }
+    public RelayCommand RestartAsAdminCommand { get; }
+    public RelayCommand ResetAnchorCommand { get; }
+    public RelayCommand ToggleLanguageCommand { get; }
+
+    public bool IsRunningAsAdmin { get; }
+
+    public string AdminStatusText { get; }
+
+    public int SelectedTabIndex
+    {
+        get => _selectedTabIndex;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 3);
+            if (SetProperty(ref _selectedTabIndex, clamped))
+            {
+                OnPropertyChanged(nameof(IsGeneralTab));
+                OnPropertyChanged(nameof(IsAppearanceTab));
+                OnPropertyChanged(nameof(IsCustomDictTab));
+                OnPropertyChanged(nameof(IsSandboxTab));
+            }
+        }
+    }
+
+    public bool IsGeneralTab => _selectedTabIndex == 0;
+    public bool IsAppearanceTab => _selectedTabIndex == 1;
+    public bool IsCustomDictTab => _selectedTabIndex == 2;
+    public bool IsSandboxTab => _selectedTabIndex == 3;
+
+    public bool IsChineseActive => _languageMode == InputLanguageMode.Chinese;
+
+    public string StatusText => _languageMode == InputLanguageMode.Chinese
+        ? (_settings.ScriptMode == ChineseScriptMode.Traditional
+            ? "Đang bật: Trung (繁)"
+            : "Đang bật: Trung (简)")
+        : "Tiếng Anh (EN)";
+
+    public bool IsSimplified
+    {
+        get => _settings.ScriptMode == ChineseScriptMode.Simplified;
+        set
+        {
+            if (value && _settings.ScriptMode != ChineseScriptMode.Simplified)
+            {
+                _settings.ScriptMode = ChineseScriptMode.Simplified;
+                OnPropertyChanged(nameof(IsSimplified));
+                OnPropertyChanged(nameof(IsTraditional));
+                OnPropertyChanged(nameof(StatusText));
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool IsTraditional
+    {
+        get => _settings.ScriptMode == ChineseScriptMode.Traditional;
+        set
+        {
+            if (value && _settings.ScriptMode != ChineseScriptMode.Traditional)
+            {
+                _settings.ScriptMode = ChineseScriptMode.Traditional;
+                OnPropertyChanged(nameof(IsSimplified));
+                OnPropertyChanged(nameof(IsTraditional));
+                OnPropertyChanged(nameof(StatusText));
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool ChinesePunctuation
+    {
+        get => _settings.ChinesePunctuation;
+        set
+        {
+            if (_settings.ChinesePunctuation != value)
+            {
+                _settings.ChinesePunctuation = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool EnableLearning
+    {
+        get => _settings.EnableLearning;
+        set
+        {
+            if (_settings.EnableLearning != value)
+            {
+                _settings.EnableLearning = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool ShiftToggleEnabled
+    {
+        get => _settings.ShiftToggleEnabled;
+        set
+        {
+            if (_settings.ShiftToggleEnabled != value)
+            {
+                _settings.ShiftToggleEnabled = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool StartWithWindows
+    {
+        get => _settings.StartWithWindows;
+        set
+        {
+            if (_settings.StartWithWindows != value)
+            {
+                _settings.StartWithWindows = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public int ThemeIndex
+    {
+        get => _settings.Theme switch
+        {
+            ThemePreference.Light => 1,
+            ThemePreference.Dark => 2,
+            _ => 0
+        };
+        set
+        {
+            var pref = value switch
+            {
+                1 => ThemePreference.Light,
+                2 => ThemePreference.Dark,
+                _ => ThemePreference.System
+            };
+
+            if (_settings.Theme != pref)
+            {
+                _settings.Theme = pref;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool IsLearningMode
+    {
+        get => _settings.DisplayMode == CandidateDisplayMode.Learning;
+        set
+        {
+            if (value && _settings.DisplayMode != CandidateDisplayMode.Learning)
+            {
+                _settings.DisplayMode = CandidateDisplayMode.Learning;
+                OnPropertyChanged(nameof(IsLearningMode));
+                OnPropertyChanged(nameof(IsCompactMode));
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool IsCompactMode
+    {
+        get => _settings.DisplayMode == CandidateDisplayMode.Compact;
+        set
+        {
+            if (value && _settings.DisplayMode != CandidateDisplayMode.Compact)
+            {
+                _settings.DisplayMode = CandidateDisplayMode.Compact;
+                OnPropertyChanged(nameof(IsLearningMode));
+                OnPropertyChanged(nameof(IsCompactMode));
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool ShowPinyinTone
+    {
+        get => _settings.ShowPinyinTone;
+        set
+        {
+            if (_settings.ShowPinyinTone != value)
+            {
+                _settings.ShowPinyinTone = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool ShowHanViet
+    {
+        get => _settings.ShowHanViet;
+        set
+        {
+            if (_settings.ShowHanViet != value)
+            {
+                _settings.ShowHanViet = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool ShowVietnameseMeaning
+    {
+        get => _settings.ShowVietnameseMeaning;
+        set
+        {
+            if (_settings.ShowVietnameseMeaning != value)
+            {
+                _settings.ShowVietnameseMeaning = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool ShowCompactFooterGloss
+    {
+        get => _settings.ShowCompactFooterGloss;
+        set
+        {
+            if (_settings.ShowCompactFooterGloss != value)
+            {
+                _settings.ShowCompactFooterGloss = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public int FontSize
+    {
+        get => _settings.FontSize;
+        set
+        {
+            var clamped = Math.Clamp(value, UserSettings.MinFontSize, UserSettings.MaxFontSize);
+            if (_settings.FontSize != clamped)
+            {
+                _settings.FontSize = clamped;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public int PageSize
+    {
+        get => _settings.PageSize;
+        set
+        {
+            var clamped = Math.Clamp(value, UserSettings.MinPageSize, UserSettings.MaxPageSize);
+            if (_settings.PageSize != clamped)
+            {
+                _settings.PageSize = clamped;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public string SandboxText
+    {
+        get => _sandboxText;
+        set => SetProperty(ref _sandboxText, value);
+    }
+
+    public void SyncFromState(UserSettings settings, InputLanguageMode lang)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        _isSyncing = true;
+        try
+        {
+            _settings = settings.Clone();
+            _settings.Clamp();
+            _languageMode = lang;
+
+            OnPropertyChanged(nameof(IsChineseActive));
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(IsSimplified));
+            OnPropertyChanged(nameof(IsTraditional));
+            OnPropertyChanged(nameof(ChinesePunctuation));
+            OnPropertyChanged(nameof(EnableLearning));
+            OnPropertyChanged(nameof(ShiftToggleEnabled));
+            OnPropertyChanged(nameof(StartWithWindows));
+            OnPropertyChanged(nameof(ThemeIndex));
+            OnPropertyChanged(nameof(IsLearningMode));
+            OnPropertyChanged(nameof(IsCompactMode));
+            OnPropertyChanged(nameof(ShowPinyinTone));
+            OnPropertyChanged(nameof(ShowHanViet));
+            OnPropertyChanged(nameof(ShowVietnameseMeaning));
+            OnPropertyChanged(nameof(ShowCompactFooterGloss));
+            OnPropertyChanged(nameof(FontSize));
+            OnPropertyChanged(nameof(PageSize));
+
+            PreviewCandidate.UpdateSamplePreview(_settings);
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
+    }
+
+    private void SelectTab(object? parameter)
+    {
+        if (parameter is int index)
+        {
+            SelectedTabIndex = index;
+        }
+        else if (parameter is string s && int.TryParse(s, out var parsed))
+        {
+            SelectedTabIndex = parsed;
+        }
+    }
+
+    private void NotifySettingsUpdated()
+    {
+        PreviewCandidate.UpdateSamplePreview(_settings);
+
+        if (!_isSyncing)
+        {
+            SettingsChanged?.Invoke(_settings.Clone());
+        }
+    }
+}

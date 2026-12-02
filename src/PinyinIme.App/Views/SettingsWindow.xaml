@@ -1,0 +1,945 @@
+<Window x:Class="PinyinIme.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pinyin Việt — Cài đặt bộ gõ"
+        Width="880"
+        Height="620"
+        MinWidth="760"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ImeWindowBgBrush}"
+        Foreground="{DynamicResource ImeTextBrush}"
+        FontFamily="{StaticResource ImeUiFont}"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <!-- Sidebar Nav Button Style -->
+        <Style x:Key="NavItemButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource ImeSubTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="10,9" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="ActiveBar"
+                                        Grid.Column="0"
+                                        Width="3"
+                                        Height="16"
+                                        CornerRadius="1.5"
+                                        Margin="0,0,10,0"
+                                        Background="{DynamicResource ImeAccentBrush}"
+                                        Visibility="Hidden" />
+                                <ContentPresenter Grid.Column="1"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="False" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Fluent TextBox Style -->
+        <Style x:Key="ImeTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource ImeSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ImeBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Fluent RadioButton Style -->
+        <Style x:Key="ImeRadioButtonStyle" TargetType="RadioButton">
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+
+        <!-- Shortcut Key Pill -->
+        <Style x:Key="KeyCapBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ImeBadgeBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ImeBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="215" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Navigation Rail -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource ImeSidebarBgBrush}"
+                BorderBrush="{DynamicResource ImeDividerBrush}"
+                BorderThickness="0,0,1,0"
+                Padding="14,16,14,14">
+            <DockPanel LastChildFill="True">
+                <!-- Brand Header -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,0,18">
+                    <Border Width="36"
+                            Height="36"
+                            CornerRadius="9"
+                            Background="{DynamicResource ImeAccentBrush}"
+                            VerticalAlignment="Center"
+                            Margin="0,0,10,0">
+                        <TextBlock Text="拼"
+                                   FontFamily="{StaticResource ImeHanziFont}"
+                                   FontSize="19"
+                                   FontWeight="Bold"
+                                   Foreground="#FFFFFF"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Pinyin Việt"
+                                   FontSize="15.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ImeTextBrush}" />
+                        <TextBlock Text="Bộ gõ offline cho người Việt"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                   Margin="0,1,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Bottom Live Status Card -->
+                <Border DockPanel.Dock="Bottom"
+                        Background="{DynamicResource ImeSurfaceBrush}"
+                        BorderBrush="{DynamicResource ImeBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="11,10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,7,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#94A3B8" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChineseActive}" Value="True">
+                                                <Setter Property="Fill" Value="#10B981" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding StatusText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ImeTextBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button Content="Chuyển Trung ↔ Anh"
+                                Command="{Binding ToggleLanguageCommand}"
+                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                FontSize="12"
+                                Padding="8,5"
+                                Margin="0,9,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Navigation Buttons -->
+                <StackPanel VerticalAlignment="Top">
+                    <Button Content="Chung &amp; Phím tắt"
+                            Style="{StaticResource NavItemButtonStyle}"
+                            Tag="{Binding IsGeneralTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="0" />
+                    <Button Content="Giao diện"
+                            Style="{StaticResource NavItemButtonStyle}"
+                            Tag="{Binding IsAppearanceTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="1" />
+                    <Button Content="Từ điển cá nhân"
+                            Style="{StaticResource NavItemButtonStyle}"
+                            Tag="{Binding IsCustomDictTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="2" />
+                    <Button Content="Thử gõ &amp; Trợ giúp"
+                            Style="{StaticResource NavItemButtonStyle}"
+                            Tag="{Binding IsSandboxTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="3" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Right Content Area -->
+        <Grid Grid.Column="1">
+            <!-- TAB 0: Chung & Phím tắt -->
+            <ScrollViewer Visibility="{Binding IsGeneralTab, Converter={StaticResource BoolToVisibility}}"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="24,20">
+                <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+                    <TextBlock Text="Chung &amp; Phím tắt" Style="{StaticResource ImeHeadingTextStyle}" />
+                    <TextBlock Text="Thiết lập kiểu chữ, dấu câu, tự học và tùy chọn hệ thống."
+                               Style="{StaticResource ImeSubTextStyle}"
+                               Margin="0,3,0,16" />
+
+                    <!-- Script Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Kiểu chữ Hán (Ctrl+Shift+F)" Style="{StaticResource ImeSectionTitleStyle}" />
+                            <TextBlock Text="Chuyển đổi tức thì giữa Giản thể và Phồn thể khi đang gõ."
+                                       Style="{StaticResource ImeMutedTextStyle}"
+                                       Margin="0,2,0,10" />
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Content="Giản thể (简体)"
+                                             GroupName="ScriptModeGroup"
+                                             IsChecked="{Binding IsSimplified}"
+                                             Style="{StaticResource ImeRadioButtonStyle}"
+                                             Margin="0,0,24,0" />
+                                <RadioButton Content="Phồn thể (繁體)"
+                                             GroupName="ScriptModeGroup"
+                                             IsChecked="{Binding IsTraditional}"
+                                             Style="{StaticResource ImeRadioButtonStyle}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Input Behavior Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Hành vi gõ &amp; Phím tắt" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,10" />
+
+                            <CheckBox Content="Dùng dấu câu tiếng Trung (。 ， 、 ？ ！ 《》) — phím tắt Ctrl+."
+                                      IsChecked="{Binding ChinesePunctuation}"
+                                      Style="{StaticResource ImeCheckBoxStyle}"
+                                      Margin="0,0,0,9" />
+
+                            <CheckBox Content="Tự học từ hay dùng (ưu tiên cụm từ bạn thường chọn)"
+                                      IsChecked="{Binding EnableLearning}"
+                                      Style="{StaticResource ImeCheckBoxStyle}"
+                                      Margin="0,0,0,9" />
+
+                            <CheckBox Content="Nhấn nhanh phím Shift để chuyển Trung ↔ Anh (luôn hỗ trợ Ctrl+Space)"
+                                      IsChecked="{Binding ShiftToggleEnabled}"
+                                      Style="{StaticResource ImeCheckBoxStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- System & Privileges Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Hệ thống &amp; Cửa sổ gợi ý" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,10" />
+
+                            <CheckBox Content="Khởi động cùng Windows"
+                                      IsChecked="{Binding StartWithWindows}"
+                                      Style="{StaticResource ImeCheckBoxStyle}"
+                                      Margin="0,0,0,14" />
+
+                            <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,12,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Quyền Administrator"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeTextBrush}" />
+                                        <TextBlock Text="{Binding AdminStatusText}"
+                                                   Style="{StaticResource ImeMutedTextStyle}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="Chạy quyền Admin"
+                                            Command="{Binding RestartAsAdminCommand}"
+                                            Style="{StaticResource ImeSecondaryButtonStyle}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,12,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Vị trí neo thủ công của khung gợi ý"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeTextBrush}" />
+                                        <TextBlock Text="Khi ứng dụng không báo vị trí con trỏ, khung gợi ý sẽ dùng vị trí bạn đã kéo thả."
+                                                   Style="{StaticResource ImeMutedTextStyle}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="Đặt lại vị trí neo"
+                                            Command="{Binding ResetAnchorCommand}"
+                                            Style="{StaticResource ImeSecondaryButtonStyle}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- TAB 1: Giao diện -->
+            <ScrollViewer Visibility="{Binding IsAppearanceTab, Converter={StaticResource BoolToVisibility}}"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="24,20">
+                <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+                    <TextBlock Text="Giao diện &amp; Chế độ hiển thị" Style="{StaticResource ImeHeadingTextStyle}" />
+                    <TextBlock Text="Xem trước trực tiếp khung gợi ý theo chủ đề, cỡ chữ và chú thích tiếng Việt."
+                               Style="{StaticResource ImeSubTextStyle}"
+                               Margin="0,3,0,16" />
+
+                    <!-- Live Candidate Preview Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Xem trước trực tiếp" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,10" />
+
+                            <Border Background="{DynamicResource ImeWindowBgBrush}"
+                                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="16"
+                                    DataContext="{Binding PreviewCandidate}">
+                                <!-- Simulated CandidateWindow Surface -->
+                                <Border Background="{DynamicResource ImeSurfaceBrush}"
+                                        BorderBrush="{DynamicResource ImeBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        HorizontalAlignment="Left"
+                                        MinWidth="280"
+                                        MaxWidth="540">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="14"
+                                                          ShadowDepth="3"
+                                                          Direction="270"
+                                                          Opacity="0.9"
+                                                          Color="{DynamicResource ImeShadowColor}" />
+                                    </Border.Effect>
+                                    <StackPanel>
+                                        <!-- Preview Header -->
+                                        <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="12,7,10,7">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding CompositionDisplay}"
+                                                               FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource ImeAccentBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource ImeAccentBadgeBorderStyle}" Margin="8,0,0,0">
+                                                        <TextBlock Text="{Binding ModeBadge}" Style="{StaticResource ImeAccentBadgeTextStyle}" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Style="{StaticResource ImeBadgeBorderStyle}" Margin="0,0,4,0">
+                                                        <TextBlock Text="{Binding ScriptBadge}" Style="{StaticResource ImeBadgeTextStyle}" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource ImeBadgeBorderStyle}" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding PunctuationBadge}" Style="{StaticResource ImeBadgeTextStyle}" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding PageInfo}"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource ImeMutedBrush}"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <!-- Preview Learning Mode (Vertical) -->
+                                        <ItemsControl ItemsSource="{Binding Items}"
+                                                      Visibility="{Binding IsLearningMode, Converter={StaticResource BoolToVisibility}}"
+                                                      Margin="6">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="PreviewRow" CornerRadius="8" Padding="6,5,10,5" Margin="0,1">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border x:Name="PreviewIndicator"
+                                                                    Grid.Column="0"
+                                                                    Width="3"
+                                                                    CornerRadius="1.5"
+                                                                    Margin="0,2,7,2"
+                                                                    Background="{DynamicResource ImeAccentBrush}"
+                                                                    Visibility="Hidden" />
+                                                            <TextBlock x:Name="PreviewNum"
+                                                                       Grid.Column="1"
+                                                                       Text="{Binding DisplayNumber}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                                                       VerticalAlignment="Center"
+                                                                       Width="16"
+                                                                       Margin="0,0,4,0" />
+                                                            <TextBlock Grid.Column="2"
+                                                                       Text="{Binding DisplayText}"
+                                                                       FontFamily="{StaticResource ImeHanziFont}"
+                                                                       FontSize="{Binding FontSize}"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource ImeTextBrush}"
+                                                                       VerticalAlignment="Center"
+                                                                       Margin="0,0,10,0" />
+                                                            <Grid Grid.Column="3" VerticalAlignment="Center">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0"
+                                                                           Text="{Binding PinyinTone}"
+                                                                           Visibility="{Binding IsPinyinVisible, Converter={StaticResource BoolToVisibility}}"
+                                                                           FontSize="12.5"
+                                                                           FontWeight="Medium"
+                                                                           Foreground="{DynamicResource ImeAccentBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text=" · "
+                                                                           Visibility="{Binding ShowHanVietSeparator, Converter={StaticResource BoolToVisibility}}"
+                                                                           FontSize="12"
+                                                                           Foreground="{DynamicResource ImeMutedBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="2"
+                                                                           Text="{Binding HanViet}"
+                                                                           Visibility="{Binding IsHanVietVisible, Converter={StaticResource BoolToVisibility}}"
+                                                                           FontSize="12"
+                                                                           FontWeight="Medium"
+                                                                           Foreground="{DynamicResource ImeMutedBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="3"
+                                                                           Text=" · "
+                                                                           Visibility="{Binding ShowMeaningSeparator, Converter={StaticResource BoolToVisibility}}"
+                                                                           FontSize="12"
+                                                                           Foreground="{DynamicResource ImeMutedBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="4"
+                                                                           Text="{Binding MeaningVi}"
+                                                                           Visibility="{Binding IsMeaningVisible, Converter={StaticResource BoolToVisibility}}"
+                                                                           FontSize="12"
+                                                                           Foreground="{DynamicResource ImeSubTextBrush}"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Grid>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter TargetName="PreviewRow" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                            <Setter TargetName="PreviewIndicator" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="PreviewNum" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <!-- Preview Compact Mode (Horizontal Pills + Footer) -->
+                                        <StackPanel Visibility="{Binding IsCompactMode, Converter={StaticResource BoolToVisibility}}">
+                                            <ItemsControl ItemsSource="{Binding Items}" Margin="8,7">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border x:Name="PreviewPill" CornerRadius="7" Padding="8,4" Margin="0,0,4,0">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <TextBlock x:Name="PreviewPillNum"
+                                                                           Text="{Binding DisplayNumber}"
+                                                                           FontSize="12"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource ImeMutedBrush}"
+                                                                           VerticalAlignment="Center"
+                                                                           Margin="0,0,5,0" />
+                                                                <TextBlock x:Name="PreviewPillText"
+                                                                           Text="{Binding DisplayText}"
+                                                                           FontFamily="{StaticResource ImeHanziFont}"
+                                                                           FontSize="{Binding FontSize}"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource ImeTextBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter TargetName="PreviewPill" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                                <Setter TargetName="PreviewPillNum" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                                <Setter TargetName="PreviewPillText" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Border Visibility="{Binding IsCompactFooterVisible, Converter={StaticResource BoolToVisibility}}"
+                                                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                                                    BorderThickness="0,1,0,0"
+                                                    Padding="12,6,12,7">
+                                                <TextBlock Text="{Binding SelectedCompactGloss}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource ImeSubTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Controls Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}">
+                        <StackPanel>
+                            <!-- Theme & Page Size Row -->
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Chủ đề màu sắc" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ComboBox SelectedIndex="{Binding ThemeIndex}" Height="32" VerticalContentAlignment="Center">
+                                        <ComboBoxItem Content="Theo hệ thống (Windows)" />
+                                        <ComboBoxItem Content="Sáng (Light)" />
+                                        <ComboBoxItem Content="Tối (Dark)" />
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Số gợi ý mỗi trang (5–9)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ComboBox ItemsSource="{Binding PageSizeOptions}"
+                                              SelectedItem="{Binding PageSize}"
+                                              Height="32"
+                                              VerticalContentAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Display Mode -->
+                            <TextBlock Text="Chế độ hiển thị (Ctrl+Shift+L)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <RadioButton Content="Học tập (Dọc — hiện đủ Pinyin, Hán-Việt, Nghĩa)"
+                                             GroupName="DisplayModeGroup"
+                                             IsChecked="{Binding IsLearningMode}"
+                                             Style="{StaticResource ImeRadioButtonStyle}"
+                                             Margin="0,0,20,0" />
+                                <RadioButton Content="Gọn (Ngang)"
+                                             GroupName="DisplayModeGroup"
+                                             IsChecked="{Binding IsCompactMode}"
+                                             Style="{StaticResource ImeRadioButtonStyle}" />
+                            </StackPanel>
+
+                            <!-- Vietnamese Annotations -->
+                            <TextBlock Text="Chú thích học tiếng Trung cho người Việt" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <CheckBox Content="Pinyin có dấu (nǐ hǎo)"
+                                          IsChecked="{Binding ShowPinyinTone}"
+                                          Style="{StaticResource ImeCheckBoxStyle}"
+                                          Margin="0,0,18,6" />
+                                <CheckBox Content="Âm Hán-Việt (nhĩ hảo)"
+                                          IsChecked="{Binding ShowHanViet}"
+                                          Style="{StaticResource ImeCheckBoxStyle}"
+                                          Margin="0,0,18,6" />
+                                <CheckBox Content="Nghĩa tiếng Việt (xin chào)"
+                                          IsChecked="{Binding ShowVietnameseMeaning}"
+                                          Style="{StaticResource ImeCheckBoxStyle}"
+                                          Margin="0,0,0,6" />
+                            </WrapPanel>
+
+                            <CheckBox Content="Hiện dòng chú thích cho mục đang chọn ở chế độ Gọn"
+                                      IsChecked="{Binding ShowCompactFooterGloss}"
+                                      Style="{StaticResource ImeCheckBoxStyle}"
+                                      Margin="0,0,0,14" />
+
+                            <!-- Font Size Slider -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="48" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="Cỡ chữ Hán:"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,12,0" />
+                                <Slider Grid.Column="1"
+                                        Minimum="12"
+                                        Maximum="24"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding FontSize}"
+                                        VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding FontSize, StringFormat={}{0} px}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ImeAccentBrush}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- TAB 2: Từ điển cá nhân -->
+            <Grid Visibility="{Binding IsCustomDictTab, Converter={StaticResource BoolToVisibility}}"
+                  DataContext="{Binding CustomDict}"
+                  Margin="24,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock Text="Từ điển cá nhân" Style="{StaticResource ImeHeadingTextStyle}" />
+                    <TextBlock Text="Thêm tên riêng, thuật ngữ chuyên ngành hoặc viết tắt riêng — xuất hiện ngay vị trí ưu tiên khi gõ."
+                               Style="{StaticResource ImeSubTextStyle}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+
+                <!-- Search + CSV Toolbar -->
+                <Grid Grid.Row="1" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox Grid.Column="0"
+                             Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource ImeTextBoxStyle}"
+                             ToolTip="Tìm theo Pinyin, chữ Hán, Hán-Việt hoặc nghĩa Việt"
+                             Margin="0,0,10,0" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="Nhập CSV"
+                                Command="{Binding ImportCsvCommand}"
+                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                Padding="11,6"
+                                Margin="0,0,6,0" />
+                        <Button Content="Xuất CSV"
+                                Command="{Binding ExportCsvCommand}"
+                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                Padding="11,6"
+                                Margin="0,0,6,0" />
+                        <Button Content="Xóa lịch sử học"
+                                Command="{Binding ClearLearningHistoryCommand}"
+                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                Padding="11,6" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Custom Words DataGrid -->
+                <Border Grid.Row="2"
+                        Background="{DynamicResource ImeSurfaceBrush}"
+                        BorderBrush="{DynamicResource ImeBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="2"
+                        Margin="0,0,0,12">
+                    <DataGrid ItemsSource="{Binding Words}"
+                              SelectedItem="{Binding SelectedWord}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              SelectionMode="Single"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              Background="Transparent"
+                              RowBackground="{DynamicResource ImeSurfaceBrush}"
+                              AlternatingRowBackground="{DynamicResource ImeHoverBgBrush}"
+                              Foreground="{DynamicResource ImeTextBrush}"
+                              HorizontalGridLinesBrush="{DynamicResource ImeDividerBrush}"
+                              BorderThickness="0"
+                              RowHeight="30">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="{DynamicResource ImeSidebarBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ImeSubTextBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter Property="FontSize" Value="12" />
+                                <Setter Property="Padding" Value="10,6" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource ImeDividerBrush}" />
+                                <Setter Property="BorderThickness" Value="0,0,0,1" />
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Pinyin" Binding="{Binding PinyinPlain}" Width="110" />
+                            <DataGridTextColumn Header="Chữ Hán" Binding="{Binding Phrase}" Width="115" />
+                            <DataGridTextColumn Header="Hán-Việt" Binding="{Binding HanViet}" Width="125" />
+                            <DataGridTextColumn Header="Nghĩa Việt" Binding="{Binding MeaningVi}" Width="*" />
+                            <DataGridTextColumn Header="Ưu tiên" Binding="{Binding Priority}" Width="68" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+
+                <!-- Add / Edit Form Card -->
+                <Border Grid.Row="3" Style="{StaticResource ImeCardBorderStyle}" Padding="12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="1.6*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="72" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Pinyin *" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditPinyin, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ImeTextBoxStyle}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Chữ Hán *" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditPhrase, UpdateSourceTrigger=PropertyChanged}"
+                                         FontFamily="{StaticResource ImeHanziFont}"
+                                         Style="{StaticResource ImeTextBoxStyle}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Hán-Việt" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditHanViet, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ImeTextBoxStyle}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="Nghĩa tiếng Việt" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditMeaningVi, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ImeTextBoxStyle}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="8">
+                                <TextBlock Text="Ưu tiên" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditPriority, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ImeTextBoxStyle}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Lưu từ"
+                                    Command="{Binding AddOrUpdateCommand}"
+                                    Style="{StaticResource ImePrimaryButtonStyle}"
+                                    Padding="14,6"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Xóa chọn"
+                                    Command="{Binding DeleteSelectedCommand}"
+                                    Style="{StaticResource ImeSecondaryButtonStyle}"
+                                    Padding="12,6"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Làm mới"
+                                    Command="{Binding ClearFormCommand}"
+                                    Style="{StaticResource ImeSecondaryButtonStyle}"
+                                    Padding="12,6" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Status Line -->
+                <TextBlock Grid.Row="4"
+                           Text="{Binding StatusMessage}"
+                           Style="{StaticResource ImeSubTextStyle}"
+                           Margin="2,8,0,0" />
+            </Grid>
+
+            <!-- TAB 3: Thử gõ & Trợ giúp -->
+            <ScrollViewer Visibility="{Binding IsSandboxTab, Converter={StaticResource BoolToVisibility}}"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="24,20">
+                <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+                    <TextBlock Text="Thử gõ &amp; Trợ giúp" Style="{StaticResource ImeHeadingTextStyle}" />
+                    <TextBlock Text="Thử gõ trực tiếp bên dưới (ví dụ: nihao, woxiangqubeijing, xi'an, lvse)."
+                               Style="{StaticResource ImeSubTextStyle}"
+                               Margin="0,3,0,14" />
+
+                    <!-- Live Typing Sandbox Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Ô thử gõ trực tiếp" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,8" />
+                            <TextBox Text="{Binding SandboxText, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Height="130"
+                                     FontFamily="{StaticResource ImeHanziFont}"
+                                     FontSize="16"
+                                     Padding="10,8"
+                                     Background="{DynamicResource ImeWindowBgBrush}"
+                                     Foreground="{DynamicResource ImeTextBrush}"
+                                     CaretBrush="{DynamicResource ImeTextBrush}"
+                                     BorderBrush="{DynamicResource ImeBorderBrush}"
+                                     BorderThickness="1" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Shortcut Cheat-Sheet Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Bảng phím tắt nhanh" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,10" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="175" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="Shift / Ctrl + Space" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Chuyển nhanh Trung ↔ Anh" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="Ctrl + Shift + F" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="Chuyển Giản thể (简体) ↔ Phồn thể (繁體)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="Ctrl + Shift + L" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Chuyển chế độ Học tập (Dọc) ↔ Gọn (Ngang)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="Ctrl + ." FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Bật / tắt dấu câu tiếng Trung (。 ， 、 《》)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="Space / 1–9" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Chọn gợi ý đang bôi đậm hoặc theo số thứ tự" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="- / = hoặc PgUp / PgDn" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="Chuyển trang gợi ý trước / sau (hỗ trợ cuộn chuột)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="Enter / Esc" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="6" Grid.Column="1" Text="Enter xuất chữ Latin gốc · Esc hủy chuỗi đang gõ" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="7" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}">
+                                    <TextBlock Text="v thay ü · ' tách âm" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="7" Grid.Column="1" Text="Gõ lvse → 绿色 · Gõ xi'an → 西安 (không nhầm với 先)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Tips Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Mẹo sử dụng cùng UniKey / EVKey &amp; Cửa sổ Admin" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,6" />
+                            <TextBlock Text="• Khi bật chế độ gõ tiếng Trung (中), hãy tạm chuyển UniKey / EVKey sang chế độ Tiếng Anh (E) để tránh xung đột dấu tiếng Việt."
+                                       Style="{StaticResource ImeSubTextStyle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,5" />
+                            <TextBlock Text="• Để gõ được trong các ứng dụng chạy quyền quản trị (Terminal Admin, Task Manager...), hãy chọn 'Chạy quyền Admin' ở tab Chung &amp; Phím tắt hoặc từ menu khay hệ thống."
+                                       Style="{StaticResource ImeSubTextStyle}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

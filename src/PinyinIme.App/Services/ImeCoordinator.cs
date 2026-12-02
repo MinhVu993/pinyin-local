@@ -1,0 +1,760 @@
+using System.IO;
+using System.Threading.Channels;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using PinyinIme.App.Native;
+using PinyinIme.App.ViewModels;
+using PinyinIme.App.Views;
+using PinyinIme.Core.Engine;
+using PinyinIme.Core.Models;
+using PinyinIme.Core.Services;
+using PinyinIme.Core.Storage;
+using PinyinIme.Core.Text;
+
+namespace PinyinIme.App.Services;
+
+public sealed class ImeCoordinator : IDisposable
+{
+    private readonly Dispatcher _dispatcher;
+    private readonly Action _releaseSingleInstanceForElevation;
+    private readonly Func<bool> _reacquireSingleInstanceAfterCancel;
+    private readonly Action _requestShutdown;
+
+    private readonly object _sessionLock = new();
+    private readonly SettingsStore _settingsStore = new(SettingsStore.DefaultFilePath);
+    private readonly StartupService _startupService = new();
+    private readonly CaretLocator _caretLocator = new();
+    private readonly UnicodeTextInjector _textInjector = new();
+    private readonly KeyboardHookService _keyboardHook = new();
+    private readonly MouseFocusMonitor _focusMonitor = new();
+
+    private readonly Channel<(string Phrase, string PinyinPlain)> _learningChannel =
+        Channel.CreateUnbounded<(string Phrase, string PinyinPlain)>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = false
+        });
+
+    private UserSettings _settings = new();
+    private DictionaryRepository? _dictionary;
+    private UserLexiconStore? _userLexicon;
+    private ScriptConverter? _scriptConverter;
+    private InputSession? _inputSession;
+    private CandidateWindow? _candidateWindow;
+    private TrayIconController? _trayIcon;
+    private SettingsViewModel? _settingsViewModel;
+    private SettingsWindow? _settingsWindow;
+    private Task? _learningTask;
+
+    private long _popupRenderSeq;
+    private bool _uipiHintShown;
+    private bool _traditionalWarmupStarted;
+    private bool _disposed;
+
+    public ImeCoordinator(
+        Dispatcher dispatcher,
+        Action releaseSingleInstanceForElevation,
+        Func<bool> reacquireSingleInstanceAfterCancel,
+        Action requestShutdown)
+    {
+        _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+        _releaseSingleInstanceForElevation = releaseSingleInstanceForElevation ?? throw new ArgumentNullException(nameof(releaseSingleInstanceForElevation));
+        _reacquireSingleInstanceAfterCancel = reacquireSingleInstanceAfterCancel ?? throw new ArgumentNullException(nameof(reacquireSingleInstanceAfterCancel));
+        _requestShutdown = requestShutdown ?? throw new ArgumentNullException(nameof(requestShutdown));
+    }
+
+    public bool Initialize()
+    {
+        var (loadedSettings, settingsRecovered, _) = _settingsStore.Load();
+        _settings = loadedSettings;
+        _settings.Clamp();
+
+        ThemeManager.ApplyTheme(_settings.Theme);
+
+        if (_startupService.IsEnabled() != _settings.StartWithWindows)
+        {
+            _startupService.SetEnabled(_settings.StartWithWindows);
+        }
+
+        var dictPath = ResolveDictionaryPath();
+        if (dictPath is null)
+        {
+            System.Windows.MessageBox.Show(
+                "Không tìm thấy tệp từ điển 'data\\pinyin_dict.db'.\nVui lòng kiểm tra lại thư mục cài đặt của Pinyin Việt và thử mở lại ứng dụng.",
+                "Thiếu dữ liệu từ điển — Pinyin Việt",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
+
+        var userDbPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "PinyinIme",
+            "user_data.db");
+
+        _dictionary = new DictionaryRepository(dictPath);
+        _userLexicon = new UserLexiconStore(userDbPath);
+        _scriptConverter = new ScriptConverter();
+
+        var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
+        _inputSession = new InputSession(
+            candidateEngine,
+            new PunctuationMapper(),
+            _settings,
+            InputLanguageMode.Chinese);
+
+        if (_settings.ScriptMode == ChineseScriptMode.Traditional)
+        {
+            WarmUpTraditionalConverter();
+        }
+
+        _learningTask = Task.Run(ConsumeLearningQueueAsync);
+
+        _candidateWindow = new CandidateWindow();
+        var candidateHwnd = new WindowInteropHelper(_candidateWindow).EnsureHandle();
+        _candidateWindow.CandidateClicked += OnCandidateClicked;
+        _candidateWindow.PageChanged += OnCandidatePageChanged;
+        _candidateWindow.AnchorDragged += OnCandidateAnchorDragged;
+
+        _trayIcon = new TrayIconController();
+        _trayIcon.ToggleLanguageRequested += OnToggleLanguageRequested;
+        _trayIcon.ToggleScriptRequested += OnToggleScriptRequested;
+        _trayIcon.ToggleDisplayModeRequested += OnToggleDisplayModeRequested;
+        _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
+        _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
+        _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
+        _trayIcon.ExitRequested += _requestShutdown;
+        _trayIcon.UpdateState(
+            _inputSession.LanguageMode,
+            _settings.ScriptMode,
+            _settings.DisplayMode,
+            _settings.ChinesePunctuation);
+
+        if (settingsRecovered)
+        {
+            _trayIcon.ShowBalloon(
+                "Đã khôi phục cài đặt",
+                "Tệp settings.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
+        }
+
+        if (_userLexicon.RecoveredFromCorruption)
+        {
+            _trayIcon.ShowBalloon(
+                "Đã khôi phục dữ liệu người dùng",
+                "Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.");
+        }
+
+        _focusMonitor.SetExcludedWindowHandle(candidateHwnd);
+        _focusMonitor.FocusOrOutsideClickLost += OnFocusOrOutsideClickLost;
+        _focusMonitor.Start();
+
+        _keyboardHook.KeyIntercepted += OnKeyIntercepted;
+        _keyboardHook.Install();
+
+        return true;
+    }
+
+    public void ShowStartupBalloon()
+    {
+        _trayIcon?.ShowBalloon(
+            "Pinyin Việt đang chạy",
+            "Nhấn Shift hoặc Ctrl+Space để chuyển Trung ↔ Anh. Click phải biểu tượng khay để mở Cài đặt.");
+    }
+
+    public void OpenSettingsWindow()
+    {
+        if (_disposed || _userLexicon is null || _inputSession is null)
+        {
+            return;
+        }
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(OpenSettingsWindow);
+            return;
+        }
+
+        if (_settingsWindow is null)
+        {
+            UserSettings settingsSnapshot;
+            InputLanguageMode langSnapshot;
+            lock (_sessionLock)
+            {
+                settingsSnapshot = _settings.Clone();
+                langSnapshot = _inputSession.LanguageMode;
+            }
+
+            _settingsViewModel = new SettingsViewModel(settingsSnapshot, langSnapshot, _userLexicon);
+            _settingsViewModel.SettingsChanged += OnSettingsChangedFromWindow;
+            _settingsViewModel.RestartAsAdminRequested += RestartAsAdministrator;
+            _settingsViewModel.ResetAnchorRequested += OnResetAnchorRequested;
+            _settingsViewModel.ToggleLanguageRequested += OnToggleLanguageRequested;
+            _settingsViewModel.CustomDict.LexiconChanged += OnLexiconChanged;
+
+            _settingsWindow = new SettingsWindow(_settingsViewModel);
+        }
+        else
+        {
+            UserSettings settingsSnapshot;
+            InputLanguageMode langSnapshot;
+            lock (_sessionLock)
+            {
+                settingsSnapshot = _settings.Clone();
+                langSnapshot = _inputSession.LanguageMode;
+            }
+
+            _settingsViewModel?.SyncFromState(settingsSnapshot, langSnapshot);
+        }
+
+        if (!_settingsWindow.IsVisible)
+        {
+            _settingsWindow.Show();
+        }
+
+        if (_settingsWindow.WindowState == WindowState.Minimized)
+        {
+            _settingsWindow.WindowState = WindowState.Normal;
+        }
+
+        _settingsWindow.Activate();
+        _settingsWindow.Topmost = true;
+        _settingsWindow.Topmost = false;
+        _settingsWindow.Focus();
+    }
+
+    private bool OnKeyIntercepted(ImeKeyEvent keyEvent)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return false;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+
+        lock (_sessionLock)
+        {
+            result = _inputSession.HandleKey(keyEvent);
+            if (result.StateFlagsChanged)
+            {
+                _settings.ScriptMode = result.ScriptMode;
+                _settings.DisplayMode = result.DisplayMode;
+                _settings.ChinesePunctuation = result.ChinesePunctuation;
+            }
+
+            settingsSnapshot = _settings.Clone();
+        }
+
+        EnqueueLearnedItems(result.LearnedItems);
+
+        if (!string.IsNullOrEmpty(result.CommitText))
+        {
+            var textToCommit = result.CommitText;
+            _dispatcher.BeginInvoke(DispatcherPriority.Send, () => CommitTextToTarget(textToCommit));
+        }
+
+        SchedulePopupUpdate(result, settingsSnapshot);
+
+        if (result.StateFlagsChanged)
+        {
+            var lang = result.LanguageMode;
+            _dispatcher.BeginInvoke(DispatcherPriority.Normal, () => HandleStateFlagsChangedOnUi(settingsSnapshot, lang));
+        }
+
+        return result.Handled;
+    }
+
+    private void CommitTextToTarget(string text)
+    {
+        if (_disposed || string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var sent = _textInjector.SendText(text);
+        if (!sent && !_uipiHintShown && !AdminElevationHelper.IsRunningAsAdministrator())
+        {
+            _uipiHintShown = true;
+            _trayIcon?.ShowBalloon(
+                "Không thể gõ vào cửa sổ quyền Admin",
+                "Cửa sổ hiện tại đang chạy quyền Administrator. Click phải biểu tượng Pinyin Việt → 'Khởi động lại với quyền Administrator' để gõ.");
+        }
+    }
+
+    private void SchedulePopupUpdate(InputResult result, UserSettings settingsSnapshot)
+    {
+        var seq = Interlocked.Increment(ref _popupRenderSeq);
+        _dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            if (_disposed || _candidateWindow is null || seq != Volatile.Read(ref _popupRenderSeq))
+            {
+                return;
+            }
+
+            if (result.ShowPopup)
+            {
+                _candidateWindow.ViewModel.UpdateFromResult(result, settingsSnapshot);
+
+                PointDip? manualAnchor = settingsSnapshot.ManualAnchorX.HasValue && settingsSnapshot.ManualAnchorY.HasValue
+                    ? new PointDip(settingsSnapshot.ManualAnchorX.Value, settingsSnapshot.ManualAnchorY.Value)
+                    : null;
+
+                var (caretDip, workAreaDip) = _caretLocator.GetCaretScreenDip(manualAnchor);
+                _candidateWindow.ShowAt(caretDip, workAreaDip);
+            }
+            else
+            {
+                _candidateWindow.HidePopup();
+            }
+        });
+    }
+
+    private void HandleStateFlagsChangedOnUi(UserSettings settingsSnapshot, InputLanguageMode lang)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (settingsSnapshot.ScriptMode == ChineseScriptMode.Traditional)
+        {
+            WarmUpTraditionalConverter();
+        }
+
+        _trayIcon?.UpdateState(
+            lang,
+            settingsSnapshot.ScriptMode,
+            settingsSnapshot.DisplayMode,
+            settingsSnapshot.ChinesePunctuation);
+
+        _settingsViewModel?.SyncFromState(settingsSnapshot, lang);
+        SaveSettingsSafe(settingsSnapshot);
+    }
+
+    private void OnCandidateClicked(int indexOnPage)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            result = _inputSession.SelectCandidateOnPage(indexOnPage);
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ApplyResultFromUi(result, settingsSnapshot);
+    }
+
+    private void OnCandidatePageChanged(int delta)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            result = delta > 0 ? _inputSession.NextPage() : _inputSession.PreviousPage();
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ApplyResultFromUi(result, settingsSnapshot);
+    }
+
+    private void OnCandidateAnchorDragged(double leftDip, double topDip)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            _settings.ManualAnchorX = leftDip;
+            _settings.ManualAnchorY = topDip;
+            _inputSession.UpdateSettings(_settings);
+            settingsSnapshot = _settings.Clone();
+        }
+
+        SaveSettingsSafe(settingsSnapshot);
+    }
+
+    private void OnFocusOrOutsideClickLost()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        bool wasComposing;
+        lock (_sessionLock)
+        {
+            wasComposing = _inputSession.IsComposing;
+            if (wasComposing)
+            {
+                _inputSession.CancelComposition();
+            }
+        }
+
+        if (wasComposing)
+        {
+            Interlocked.Increment(ref _popupRenderSeq);
+            _dispatcher.BeginInvoke(DispatcherPriority.Normal, () => _candidateWindow?.HidePopup());
+        }
+    }
+
+    private void OnToggleLanguageRequested()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            result = _inputSession.ToggleLanguageMode();
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ApplyResultFromUi(result, settingsSnapshot);
+    }
+
+    private void OnToggleScriptRequested()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            result = _inputSession.ToggleScriptMode();
+            _settings.ScriptMode = result.ScriptMode;
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ApplyResultFromUi(result, settingsSnapshot);
+    }
+
+    private void OnToggleDisplayModeRequested()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            result = _inputSession.ToggleDisplayMode();
+            _settings.DisplayMode = result.DisplayMode;
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ApplyResultFromUi(result, settingsSnapshot);
+    }
+
+    private void OnTogglePunctuationRequested()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputResult result;
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            result = _inputSession.ToggleChinesePunctuation();
+            _settings.ChinesePunctuation = result.ChinesePunctuation;
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ApplyResultFromUi(result, settingsSnapshot);
+    }
+
+    private void OnSettingsChangedFromWindow(UserSettings updated)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputLanguageMode lang;
+        UserSettings settingsSnapshot;
+        bool themeChanged;
+        bool startupChanged;
+
+        lock (_sessionLock)
+        {
+            themeChanged = _settings.Theme != updated.Theme;
+            startupChanged = _settings.StartWithWindows != updated.StartWithWindows;
+
+            // Preserve manual anchor coordinates managed by CandidateWindow dragging.
+            updated.ManualAnchorX = _settings.ManualAnchorX;
+            updated.ManualAnchorY = _settings.ManualAnchorY;
+            updated.Clamp();
+
+            _settings = updated.Clone();
+            _inputSession.UpdateSettings(_settings);
+            lang = _inputSession.LanguageMode;
+            settingsSnapshot = _settings.Clone();
+        }
+
+        if (themeChanged)
+        {
+            ThemeManager.ApplyTheme(settingsSnapshot.Theme);
+        }
+
+        if (startupChanged)
+        {
+            _startupService.SetEnabled(settingsSnapshot.StartWithWindows);
+        }
+
+        if (settingsSnapshot.ScriptMode == ChineseScriptMode.Traditional)
+        {
+            WarmUpTraditionalConverter();
+        }
+
+        _trayIcon?.UpdateState(
+            lang,
+            settingsSnapshot.ScriptMode,
+            settingsSnapshot.DisplayMode,
+            settingsSnapshot.ChinesePunctuation);
+
+        SaveSettingsSafe(settingsSnapshot);
+    }
+
+    private void OnResetAnchorRequested()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        UserSettings settingsSnapshot;
+        lock (_sessionLock)
+        {
+            _settings.ManualAnchorX = null;
+            _settings.ManualAnchorY = null;
+            _inputSession.UpdateSettings(_settings);
+            settingsSnapshot = _settings.Clone();
+        }
+
+        SaveSettingsSafe(settingsSnapshot);
+        _trayIcon?.ShowBalloon("Đã đặt lại vị trí neo", "Khung gợi ý sẽ tự động bám theo vị trí con trỏ văn bản.");
+    }
+
+    private void OnLexiconChanged()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        lock (_sessionLock)
+        {
+            if (_inputSession.IsComposing)
+            {
+                _inputSession.UpdateSettings(_settings);
+            }
+        }
+    }
+
+    private void ApplyResultFromUi(InputResult result, UserSettings settingsSnapshot)
+    {
+        EnqueueLearnedItems(result.LearnedItems);
+
+        if (!string.IsNullOrEmpty(result.CommitText))
+        {
+            CommitTextToTarget(result.CommitText);
+        }
+
+        SchedulePopupUpdate(result, settingsSnapshot);
+
+        if (result.StateFlagsChanged)
+        {
+            HandleStateFlagsChangedOnUi(settingsSnapshot, result.LanguageMode);
+        }
+    }
+
+    private void RestartAsAdministrator()
+    {
+        if (_disposed || AdminElevationHelper.IsRunningAsAdministrator())
+        {
+            return;
+        }
+
+        _keyboardHook.Uninstall();
+        _focusMonitor.Stop();
+        _releaseSingleInstanceForElevation();
+
+        var started = AdminElevationHelper.RestartAsAdministrator();
+        if (started)
+        {
+            _requestShutdown();
+            return;
+        }
+
+        // User canceled UAC prompt: restore single-instance guard and hooks cleanly.
+        _reacquireSingleInstanceAfterCancel();
+        _focusMonitor.Start();
+        _keyboardHook.Install();
+    }
+
+    private void EnqueueLearnedItems(IReadOnlyList<(string Phrase, string PinyinPlain)>? items)
+    {
+        if (items is null || items.Count == 0)
+        {
+            return;
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            _learningChannel.Writer.TryWrite(items[i]);
+        }
+    }
+
+    private async Task ConsumeLearningQueueAsync()
+    {
+        try
+        {
+            await foreach (var (phrase, pinyinPlain) in _learningChannel.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                try
+                {
+                    _userLexicon?.RecordUsage(phrase, pinyinPlain);
+                }
+                catch
+                {
+                    // Never crash background learning consumer on transient I/O errors.
+                }
+            }
+        }
+        catch
+        {
+            // Channel completed or canceled during shutdown.
+        }
+    }
+
+    private void WarmUpTraditionalConverter()
+    {
+        if (_traditionalWarmupStarted || _scriptConverter is null)
+        {
+            return;
+        }
+
+        _traditionalWarmupStarted = true;
+        var converter = _scriptConverter;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                converter.Convert("汉", ChineseScriptMode.Traditional);
+            }
+            catch
+            {
+                // Ignore warm-up errors; real conversion will handle fallback.
+            }
+        });
+    }
+
+    private void SaveSettingsSafe(UserSettings settings)
+    {
+        try
+        {
+            _settingsStore.Save(settings);
+        }
+        catch
+        {
+            // Best-effort settings save.
+        }
+    }
+
+    private static string? ResolveDictionaryPath()
+    {
+        var localPath = Path.Combine(AppContext.BaseDirectory, "data", "pinyin_dict.db");
+        if (File.Exists(localPath))
+        {
+            return localPath;
+        }
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 6 && dir is not null; i++)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", "pinyin_dict.db");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            dir = dir.Parent;
+        }
+
+        return null;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+
+        _keyboardHook.KeyIntercepted -= OnKeyIntercepted;
+        _keyboardHook.Dispose();
+
+        _focusMonitor.FocusOrOutsideClickLost -= OnFocusOrOutsideClickLost;
+        _focusMonitor.Dispose();
+
+        _learningChannel.Writer.TryComplete();
+        try
+        {
+            _learningTask?.Wait(TimeSpan.FromMilliseconds(1500));
+        }
+        catch
+        {
+            // Ignore shutdown wait timeouts.
+        }
+
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.AllowClose = true;
+            _settingsWindow.Close();
+            _settingsWindow = null;
+        }
+
+        if (_candidateWindow is not null)
+        {
+            _candidateWindow.CandidateClicked -= OnCandidateClicked;
+            _candidateWindow.PageChanged -= OnCandidatePageChanged;
+            _candidateWindow.AnchorDragged -= OnCandidateAnchorDragged;
+            _candidateWindow.Close();
+            _candidateWindow = null;
+        }
+
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+
+        _userLexicon?.Dispose();
+        _userLexicon = null;
+
+        _dictionary?.Dispose();
+        _dictionary = null;
+    }
+}
