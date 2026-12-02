@@ -280,7 +280,7 @@ public sealed class CustomDictViewModel : ObservableObject
         {
             Title = LocalizationManager.Get("Str_CustomDict_ExportDialogTitle"),
             Filter = LocalizationManager.Get("Str_CustomDict_CsvFilter"),
-            FileName = "pinyin_viet_custom_words.csv",
+            FileName = "pinyin_vg_custom_words.csv",
             DefaultExt = ".csv"
         };
 

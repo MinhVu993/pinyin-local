@@ -3,9 +3,9 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- Brand & Common -->
-    <sys:String x:Key="Str_App_Title">Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_App_Title">Pinyin VG</sys:String>
     <sys:String x:Key="Str_App_Subtitle">Offline Pinyin IME</sys:String>
-    <sys:String x:Key="Str_Settings_Title">Pinyin Việt — IME Settings</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Pinyin VG — IME Settings</sys:String>
     <sys:String x:Key="Str_Common_All">All</sys:String>
     <sys:String x:Key="Str_Common_Close">Close</sys:String>
     <sys:String x:Key="Str_Common_Clear">Clear</sys:String>
@@ -142,7 +142,7 @@
     <sys:String x:Key="Str_CustomDict_MsgExported">Exported {0} word(s) to "{1}".</sys:String>
     <sys:String x:Key="Str_CustomDict_ErrExport">CSV export error: {0}</sys:String>
     <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmMsg">Are you sure you want to clear all learned word frequency history?&#10;(Entries in your Custom Dictionary will be kept.)</sys:String>
-    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">Clear Learning History — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">Clear Learning History — Pinyin VG</sys:String>
     <sys:String x:Key="Str_CustomDict_MsgHistoryCleared">Cleared all learned word history.</sys:String>
     <sys:String x:Key="Str_CustomDict_ErrClearHistory">Failed to clear learning history: {0}</sys:String>
 
@@ -302,24 +302,24 @@
     <sys:String x:Key="Str_Tray_Exit">Exit</sys:String>
     <sys:String x:Key="Str_Tray_LangCn">CN</sys:String>
     <sys:String x:Key="Str_Tray_LangEn">EN</sys:String>
-    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin-Việt IME: {0} ({1} · {2})</sys:String>
-    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin-Việt IME (EN)</sys:String>
-    <sys:String x:Key="Str_Msg_MissingDictBody">Dictionary file 'data\pinyin_dict.db' was not found.&#10;Please verify your Pinyin Việt installation folder and try again.</sys:String>
-    <sys:String x:Key="Str_Msg_MissingDictTitle">Missing Dictionary Data — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin VG IME: {0} ({1} · {2})</sys:String>
+    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin VG IME (EN)</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictBody">Dictionary file 'data\pinyin_dict.db' was not found.&#10;Please verify your Pinyin VG installation folder and try again.</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictTitle">Missing Dictionary Data — Pinyin VG</sys:String>
     <sys:String x:Key="Str_Balloon_SettingsRecoveredTitle">Settings Recovered</sys:String>
     <sys:String x:Key="Str_Balloon_SettingsRecoveredBody">Corrupted settings.json was backed up and reset to defaults.</sys:String>
     <sys:String x:Key="Str_Balloon_UserDbRecoveredTitle">User Data Recovered</sys:String>
     <sys:String x:Key="Str_Balloon_UserDbRecoveredBody">Corrupted user_data.db was backed up and recreated cleanly.</sys:String>
     <sys:String x:Key="Str_Balloon_SnippetsRecoveredTitle">Snippets Library Recovered</sys:String>
     <sys:String x:Key="Str_Balloon_SnippetsRecoveredBody">Corrupted snippets.json was backed up and reset to defaults.</sys:String>
-    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">Unable to start Pinyin Việt:&#10;{0}</sys:String>
-    <sys:String x:Key="Str_Msg_StartupErrorTitle">Startup Error — Pinyin Việt</sys:String>
-    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin Việt is Running</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">Unable to start Pinyin VG:&#10;{0}</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorTitle">Startup Error — Pinyin VG</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin VG is Running</sys:String>
     <sys:String x:Key="Str_Balloon_RunningBody">Press Shift or Ctrl+Space to switch CN ↔ EN. Right-click the tray icon to open Settings.</sys:String>
     <sys:String x:Key="Str_Balloon_MissingHandwritingTitle">Missing Handwriting Data</sys:String>
     <sys:String x:Key="Str_Balloon_MissingHandwritingBody">File 'data\handwriting_strokes.bin' was not found.</sys:String>
     <sys:String x:Key="Str_Balloon_UipiBlockedTitle">Cannot Type into Elevated Window</sys:String>
-    <sys:String x:Key="Str_Balloon_UipiBlockedBody">The active window is running as Administrator. Right-click the Pinyin Việt tray icon → 'Restart as Administrator' to type here.</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedBody">The active window is running as Administrator. Right-click the Pinyin VG tray icon → 'Restart as Administrator' to type here.</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetTitle">Anchor Position Reset</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetBody">The candidate window will automatically follow your text caret.</sys:String>
 

@@ -659,7 +659,7 @@ public sealed class SnippetsViewModel : ObservableObject
         {
             Title = LocalizationManager.Get("Str_Snippets_ExportDialogTitle"),
             Filter = LocalizationManager.Get("Str_Snippets_ExportFilter"),
-            FileName = "pinyin_viet_snippets.json",
+            FileName = "pinyin_vg_snippets.json",
             DefaultExt = ".json"
         };
 

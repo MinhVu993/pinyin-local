@@ -3,9 +3,9 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- Brand & Common -->
-    <sys:String x:Key="Str_App_Title">Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_App_Title">Pinyin VG</sys:String>
     <sys:String x:Key="Str_App_Subtitle">离线拼音输入法</sys:String>
-    <sys:String x:Key="Str_Settings_Title">Pinyin Việt — 输入法设置</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Pinyin VG — 输入法设置</sys:String>
     <sys:String x:Key="Str_Common_All">全部</sys:String>
     <sys:String x:Key="Str_Common_Close">关闭</sys:String>
     <sys:String x:Key="Str_Common_Clear">清除</sys:String>
@@ -142,7 +142,7 @@
     <sys:String x:Key="Str_CustomDict_MsgExported">已导出 {0} 个词条到“{1}”。</sys:String>
     <sys:String x:Key="Str_CustomDict_ErrExport">导出 CSV 出错：{0}</sys:String>
     <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmMsg">确定要清除所有已学习的词频记录吗？&#10;（自定义词库中的词条将会保留。）</sys:String>
-    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">清除学习记录 — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">清除学习记录 — Pinyin VG</sys:String>
     <sys:String x:Key="Str_CustomDict_MsgHistoryCleared">已清除全部常用词学习记录。</sys:String>
     <sys:String x:Key="Str_CustomDict_ErrClearHistory">无法清除学习记录：{0}</sys:String>
 
@@ -302,24 +302,24 @@
     <sys:String x:Key="Str_Tray_Exit">退出</sys:String>
     <sys:String x:Key="Str_Tray_LangCn">中</sys:String>
     <sys:String x:Key="Str_Tray_LangEn">英</sys:String>
-    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin-Việt 输入法：{0} ({1} · {2})</sys:String>
-    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin-Việt 输入法 (EN)</sys:String>
-    <sys:String x:Key="Str_Msg_MissingDictBody">未找到词典文件“data\pinyin_dict.db”。&#10;请检查 Pinyin Việt 安装目录后重新启动应用。</sys:String>
-    <sys:String x:Key="Str_Msg_MissingDictTitle">缺少词典数据 — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin VG 输入法：{0} ({1} · {2})</sys:String>
+    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin VG 输入法 (EN)</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictBody">未找到词典文件“data\pinyin_dict.db”。&#10;请检查 Pinyin VG 安装目录后重新启动应用。</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictTitle">缺少词典数据 — Pinyin VG</sys:String>
     <sys:String x:Key="Str_Balloon_SettingsRecoveredTitle">已恢复设置</sys:String>
     <sys:String x:Key="Str_Balloon_SettingsRecoveredBody">损坏的 settings.json 已备份并重置为默认配置。</sys:String>
     <sys:String x:Key="Str_Balloon_UserDbRecoveredTitle">已恢复用户数据</sys:String>
     <sys:String x:Key="Str_Balloon_UserDbRecoveredBody">损坏的 user_data.db 已备份并重新初始化。</sys:String>
     <sys:String x:Key="Str_Balloon_SnippetsRecoveredTitle">已恢复短语库</sys:String>
     <sys:String x:Key="Str_Balloon_SnippetsRecoveredBody">损坏的 snippets.json 已备份并重置为默认配置。</sys:String>
-    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">无法启动 Pinyin Việt：&#10;{0}</sys:String>
-    <sys:String x:Key="Str_Msg_StartupErrorTitle">启动错误 — Pinyin Việt</sys:String>
-    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin Việt 正在运行</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">无法启动 Pinyin VG：&#10;{0}</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorTitle">启动错误 — Pinyin VG</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin VG 正在运行</sys:String>
     <sys:String x:Key="Str_Balloon_RunningBody">按 Shift 或 Ctrl+Space 切换中英文。右键点击托盘图标打开设置。</sys:String>
     <sys:String x:Key="Str_Balloon_MissingHandwritingTitle">缺少手写数据</sys:String>
     <sys:String x:Key="Str_Balloon_MissingHandwritingBody">未找到文件“data\handwriting_strokes.bin”。</sys:String>
     <sys:String x:Key="Str_Balloon_UipiBlockedTitle">无法在管理员窗口中输入</sys:String>
-    <sys:String x:Key="Str_Balloon_UipiBlockedBody">当前窗口正以管理员权限运行。请右键点击 Pinyin Việt 托盘图标 → 选择“以管理员身份重启”即可输入。</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedBody">当前窗口正以管理员权限运行。请右键点击 Pinyin VG 托盘图标 → 选择“以管理员身份重启”即可输入。</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetTitle">已重置锚点位置</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetBody">候选窗将自动跟随文本输入光标位置。</sys:String>
 

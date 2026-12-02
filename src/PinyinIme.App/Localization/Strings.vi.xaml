@@ -3,9 +3,9 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- Brand & Common -->
-    <sys:String x:Key="Str_App_Title">Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_App_Title">Pinyin VG</sys:String>
     <sys:String x:Key="Str_App_Subtitle">Bộ gõ offline cho người Việt</sys:String>
-    <sys:String x:Key="Str_Settings_Title">Pinyin Việt — Cài đặt bộ gõ</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Pinyin VG — Cài đặt bộ gõ</sys:String>
     <sys:String x:Key="Str_Common_All">Tất cả</sys:String>
     <sys:String x:Key="Str_Common_Close">Đóng</sys:String>
     <sys:String x:Key="Str_Common_Clear">Xóa</sys:String>
@@ -142,7 +142,7 @@
     <sys:String x:Key="Str_CustomDict_MsgExported">Đã xuất {0} từ ra "{1}".</sys:String>
     <sys:String x:Key="Str_CustomDict_ErrExport">Lỗi xuất CSV: {0}</sys:String>
     <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmMsg">Bạn có chắc muốn xóa toàn bộ lịch sử tần suất từ đã học?&#10;(Các từ trong Từ điển cá nhân vẫn được giữ nguyên.)</sys:String>
-    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">Xóa lịch sử học — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">Xóa lịch sử học — Pinyin VG</sys:String>
     <sys:String x:Key="Str_CustomDict_MsgHistoryCleared">Đã xóa toàn bộ lịch sử học từ hay dùng.</sys:String>
     <sys:String x:Key="Str_CustomDict_ErrClearHistory">Không thể xóa lịch sử học: {0}</sys:String>
 
@@ -302,24 +302,24 @@
     <sys:String x:Key="Str_Tray_Exit">Thoát</sys:String>
     <sys:String x:Key="Str_Tray_LangCn">Trung</sys:String>
     <sys:String x:Key="Str_Tray_LangEn">Anh</sys:String>
-    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin-Việt IME: {0} ({1} · {2})</sys:String>
-    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin-Việt IME (EN)</sys:String>
-    <sys:String x:Key="Str_Msg_MissingDictBody">Không tìm thấy tệp từ điển 'data\pinyin_dict.db'.&#10;Vui lòng kiểm tra lại thư mục cài đặt của Pinyin Việt và thử mở lại ứng dụng.</sys:String>
-    <sys:String x:Key="Str_Msg_MissingDictTitle">Thiếu dữ liệu từ điển — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin VG IME: {0} ({1} · {2})</sys:String>
+    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin VG IME (EN)</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictBody">Không tìm thấy tệp từ điển 'data\pinyin_dict.db'.&#10;Vui lòng kiểm tra lại thư mục cài đặt của Pinyin VG và thử mở lại ứng dụng.</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictTitle">Thiếu dữ liệu từ điển — Pinyin VG</sys:String>
     <sys:String x:Key="Str_Balloon_SettingsRecoveredTitle">Đã khôi phục cài đặt</sys:String>
     <sys:String x:Key="Str_Balloon_SettingsRecoveredBody">Tệp settings.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.</sys:String>
     <sys:String x:Key="Str_Balloon_UserDbRecoveredTitle">Đã khôi phục dữ liệu người dùng</sys:String>
     <sys:String x:Key="Str_Balloon_UserDbRecoveredBody">Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.</sys:String>
     <sys:String x:Key="Str_Balloon_SnippetsRecoveredTitle">Đã khôi phục kho đoạn mẫu</sys:String>
     <sys:String x:Key="Str_Balloon_SnippetsRecoveredBody">Tệp snippets.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.</sys:String>
-    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">Không thể khởi động Pinyin Việt:&#10;{0}</sys:String>
-    <sys:String x:Key="Str_Msg_StartupErrorTitle">Lỗi khởi động — Pinyin Việt</sys:String>
-    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin Việt đang chạy</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">Không thể khởi động Pinyin VG:&#10;{0}</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorTitle">Lỗi khởi động — Pinyin VG</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin VG đang chạy</sys:String>
     <sys:String x:Key="Str_Balloon_RunningBody">Nhấn Shift hoặc Ctrl+Space để chuyển Trung ↔ Anh. Click phải biểu tượng khay để mở Cài đặt.</sys:String>
     <sys:String x:Key="Str_Balloon_MissingHandwritingTitle">Thiếu dữ liệu viết tay</sys:String>
     <sys:String x:Key="Str_Balloon_MissingHandwritingBody">Không tìm thấy tệp 'data\handwriting_strokes.bin'.</sys:String>
     <sys:String x:Key="Str_Balloon_UipiBlockedTitle">Không thể gõ vào cửa sổ quyền Admin</sys:String>
-    <sys:String x:Key="Str_Balloon_UipiBlockedBody">Cửa sổ hiện tại đang chạy quyền Administrator. Click phải biểu tượng Pinyin Việt → 'Khởi động lại với quyền Administrator' để gõ.</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedBody">Cửa sổ hiện tại đang chạy quyền Administrator. Click phải biểu tượng Pinyin VG → 'Khởi động lại với quyền Administrator' để gõ.</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetTitle">Đã đặt lại vị trí neo</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetBody">Khung gợi ý sẽ tự động bám theo vị trí con trỏ văn bản.</sys:String>
 

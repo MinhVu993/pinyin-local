@@ -9,6 +9,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>logo.ico</ApplicationIcon>
+    <AssemblyTitle>Pinyin VG</AssemblyTitle>
+    <Product>Pinyin VG</Product>
   </PropertyGroup>
 
   <ItemGroup>
