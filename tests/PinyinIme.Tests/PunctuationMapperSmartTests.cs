@@ -33,18 +33,28 @@ public sealed class PunctuationMapperSmartTests
         Assert.Equal(0, chineseColon.Value.CursorLeftSteps);
     }
 
-    [Fact]
-    public void UrlContext_PreservesAsciiPunctuationUntilWhitespace()
+    [Theory]
+    [InlineData("http")]
+    [InlineData("https")]
+    [InlineData("FTP")]
+    public void UrlContext_ActivatesImmediatelyAfterSchemeColonAndPreservesInteractiveSlashes(string scheme)
     {
         var mapper = new PunctuationMapper();
-        foreach (var ch in "https")
+        foreach (var ch in scheme)
         {
             mapper.NotifyDigitOrAsciiChar(ch);
         }
 
+        Assert.False(mapper.IsAsciiContextActive);
+        Assert.False(mapper.IsSlashAsciiContext);
+
         Assert.Equal(":", mapper.TryMapWithCursor(':', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
-        mapper.NotifyDigitOrAsciiChar('/');
-        mapper.NotifyDigitOrAsciiChar('/');
+        Assert.True(mapper.IsAsciiContextActive);
+        Assert.True(mapper.IsSlashAsciiContext);
+
+        // Interactive '/' keystrokes immediately following scheme: pass through as ASCII '/'.
+        Assert.Equal("/", mapper.TryMapWithCursor('/', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+        Assert.Equal("/", mapper.TryMapWithCursor('/', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
         Assert.True(mapper.IsAsciiContextActive);
 
         foreach (var ch in "example")
@@ -79,6 +89,7 @@ public sealed class PunctuationMapperSmartTests
         // Whitespace terminates ASCII URL context.
         mapper.NotifyDigitOrAsciiChar(' ');
         Assert.False(mapper.IsAsciiContextActive);
+        Assert.False(mapper.IsSlashAsciiContext);
         Assert.Equal("。", mapper.TryMapWithCursor('.', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
     }
 
@@ -148,14 +159,18 @@ public sealed class PunctuationMapperSmartTests
     }
 
     [Fact]
-    public void WindowsPathContext_PreservesColonBackslashAndDot()
+    public void WindowsPathContext_PreservesColonBackslashSlashAndDotInteractively()
     {
         var mapper = new PunctuationMapper();
         mapper.NotifyDigitOrAsciiChar('C');
 
         Assert.Equal(":", mapper.TryMapWithCursor(':', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+        Assert.False(mapper.IsAsciiContextActive);
+        Assert.True(mapper.IsSlashAsciiContext);
+
         Assert.Equal("\\", mapper.TryMapWithCursor('\\', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
         Assert.True(mapper.IsAsciiContextActive);
+        Assert.True(mapper.IsSlashAsciiContext);
 
         foreach (var ch in "Users")
         {
@@ -179,13 +194,71 @@ public sealed class PunctuationMapperSmartTests
         // Non-ASCII character clears rolling ASCII context.
         mapper.NotifyCommittedText("文件");
         Assert.False(mapper.IsAsciiContextActive);
+        Assert.False(mapper.IsSlashAsciiContext);
         Assert.Equal("。", mapper.TryMapWithCursor('.', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
 
-        // Forward-slash Windows path also activates ASCII context.
+        // Interactive forward-slash Windows path: D: enables IsSlashAsciiContext without widening IsAsciiContextActive.
         mapper.ResetState();
-        mapper.NotifyCommittedText("D:/work/app");
+        Assert.False(mapper.IsAsciiContextActive);
+        Assert.False(mapper.IsSlashAsciiContext);
+
+        mapper.NotifyDigitOrAsciiChar('D');
+        Assert.Equal(":", mapper.TryMapWithCursor(':', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+        Assert.False(mapper.IsAsciiContextActive);
+        Assert.True(mapper.IsSlashAsciiContext);
+
+        // Next '/' passes through as ASCII '/' and latches IsAsciiContextActive.
+        Assert.Equal("/", mapper.TryMapWithCursor('/', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
         Assert.True(mapper.IsAsciiContextActive);
+        Assert.True(mapper.IsSlashAsciiContext);
+
+        foreach (var ch in "work")
+        {
+            mapper.NotifyDigitOrAsciiChar(ch);
+        }
+
+        Assert.Equal("/", mapper.TryMapWithCursor('/', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+        foreach (var ch in "app")
+        {
+            mapper.NotifyDigitOrAsciiChar(ch);
+        }
+
         Assert.Equal(".", mapper.TryMapWithCursor('.', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+
+        // ResetState immediately clears IsAsciiContextActive and IsSlashAsciiContext.
+        mapper.ResetState();
+        Assert.False(mapper.IsAsciiContextActive);
+        Assert.False(mapper.IsSlashAsciiContext);
+
+        // Unrelated single-letter prose "A:" does not widen IsAsciiContextActive for '.' or ','.
+        mapper.NotifyDigitOrAsciiChar('A');
+        Assert.Equal(":", mapper.TryMapWithCursor(':', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+        Assert.False(mapper.IsAsciiContextActive);
+        Assert.True(mapper.IsSlashAsciiContext);
+        Assert.Equal("。", mapper.TryMapWithCursor('.', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false)?.Text);
+        Assert.False(mapper.IsSlashAsciiContext);
+    }
+
+    [Fact]
+    public void TruncatedRollingToken_DoesNotFalselyMatchStartOfTokenPatterns()
+    {
+        var mapper = new PunctuationMapper();
+
+        // Feed >32 chars so "www.x..." slides to index 0 after truncation.
+        foreach (var ch in new string('a', 32) + "www." + new string('b', 28))
+        {
+            mapper.NotifyDigitOrAsciiChar(ch);
+        }
+
+        Assert.False(mapper.IsAsciiContextActive);
+
+        mapper.ResetState();
+        foreach (var ch in new string('a', 32) + "C:\\" + new string('b', 29))
+        {
+            mapper.NotifyDigitOrAsciiChar(ch);
+        }
+
+        Assert.False(mapper.IsAsciiContextActive);
     }
 
     [Theory]
@@ -210,13 +283,53 @@ public sealed class PunctuationMapperSmartTests
     }
 
     [Fact]
-    public void AutoPairEnabled_ApostropheWhileComposingReturnsNull()
+    public void AutoPairEnabled_WhileComposing_ClearsActiveAsciiContextAndPreservesApostrophe()
     {
         var mapper = new PunctuationMapper();
 
-        var output = mapper.TryMapWithCursor('\'', chinesePunctuationEnabled: true, autoPairEnabled: true, isComposing: true);
+        // While composing, apostrophe still returns null even with auto-pair enabled, without clearing context.
+        foreach (var ch in "https://example")
+        {
+            mapper.NotifyDigitOrAsciiChar(ch);
+        }
 
-        Assert.Null(output);
+        Assert.True(mapper.IsAsciiContextActive);
+        Assert.Null(mapper.TryMapWithCursor('\'', chinesePunctuationEnabled: true, autoPairEnabled: true, isComposing: true));
+        Assert.True(mapper.IsAsciiContextActive);
+
+        // While composing, auto-pair brackets/double-quote still pair and clear active ASCII context.
+        var paired = mapper.TryMapWithCursor('(', chinesePunctuationEnabled: true, autoPairEnabled: true, isComposing: true);
+        Assert.Equal(new PunctuationOutput("（）", 1), paired);
+        Assert.False(mapper.IsAsciiContextActive);
+
+        // While composing, regular punctuation clears active ASCII context instead of preserving ASCII.
+        foreach (var ch in "user@mail")
+        {
+            mapper.NotifyDigitOrAsciiChar(ch);
+        }
+
+        Assert.True(mapper.IsAsciiContextActive);
+        var period = mapper.TryMapWithCursor('.', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: true);
+        Assert.Equal(new PunctuationOutput("。", 0), period);
+        Assert.False(mapper.IsAsciiContextActive);
+    }
+
+    [Fact]
+    public void ChinesePunctuationDisabled_WithAutoPairEnabled_ReturnsNullWithoutMutatingState()
+    {
+        var mapper = new PunctuationMapper();
+        mapper.NotifyDigitOrAsciiChar('3');
+
+        Assert.Null(mapper.TryMapWithCursor('(', chinesePunctuationEnabled: false, autoPairEnabled: true, isComposing: false));
+        Assert.Null(mapper.TryMapWithCursor('[', chinesePunctuationEnabled: false, autoPairEnabled: true, isComposing: false));
+        Assert.Null(mapper.TryMapWithCursor('<', chinesePunctuationEnabled: false, autoPairEnabled: true, isComposing: false));
+        Assert.Null(mapper.TryMapWithCursor('"', chinesePunctuationEnabled: false, autoPairEnabled: true, isComposing: false));
+        Assert.Null(mapper.TryMapWithCursor('\'', chinesePunctuationEnabled: false, autoPairEnabled: true, isComposing: false));
+        Assert.Null(mapper.TryMapWithCursor('.', chinesePunctuationEnabled: false, autoPairEnabled: true, isComposing: false));
+
+        // Digit and quote states were preserved while Chinese punctuation was disabled.
+        Assert.Equal(new PunctuationOutput(".", 0), mapper.TryMapWithCursor('.', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false));
+        Assert.Equal(new PunctuationOutput("\u201C", 0), mapper.TryMapWithCursor('"', chinesePunctuationEnabled: true, autoPairEnabled: false, isComposing: false));
     }
 
     [Fact]
@@ -246,14 +359,18 @@ public sealed class PunctuationMapperSmartTests
         Assert.Empty(defaults.RecentSymbols);
         Assert.Equal(24, UserSettings.MaxRecentSymbols);
 
-        // Null RecentSymbols is initialized safely on Clamp.
+        // Null RecentSymbols is initialized safely on Clone and Clamp.
         var nullListSettings = new UserSettings { RecentSymbols = null! };
+        var clonedFromNull = nullListSettings.Clone();
+        Assert.NotNull(clonedFromNull.RecentSymbols);
+        Assert.Empty(clonedFromNull.RecentSymbols);
+
         nullListSettings.Clamp();
         Assert.NotNull(nullListSettings.RecentSymbols);
         Assert.Empty(nullListSettings.RecentSymbols);
 
-        // Deduplicates, strips whitespace/empty, preserves order, and truncates to MaxRecentSymbols.
-        var rawSymbols = new List<string> { "★", "", "   ", "★", "→", "☆", "→" };
+        // Deduplicates, strips null/whitespace/empty elements, preserves order, and truncates to MaxRecentSymbols.
+        var rawSymbols = new List<string> { null!, "★", "", "   ", null!, "★", "→", "☆", "→" };
         rawSymbols.AddRange(Enumerable.Range(0, 35).Select(i => $"S{i}"));
 
         var settings = new UserSettings

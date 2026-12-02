@@ -34,6 +34,7 @@ public sealed class PunctuationMapper
     }.ToFrozenDictionary();
 
     private readonly StringBuilder _asciiToken = new(MaxAsciiTokenLength);
+    private bool _asciiTokenTruncated;
     private bool _asciiContextLatched;
     private bool _doubleQuoteOpen;
     private bool _singleQuoteOpen;
@@ -43,7 +44,13 @@ public sealed class PunctuationMapper
     /// Returns <see langword="true"/> when the active rolling ASCII token indicates a URL/URI,
     /// Windows drive path, or email address.
     /// </summary>
-    public bool IsAsciiContextActive => _asciiContextLatched || MatchesAsciiContext();
+    public bool IsAsciiContextActive => _asciiContextLatched;
+
+    /// <summary>
+    /// Returns <see langword="true"/> when a <c>'/'</c> keystroke should be treated as part of an ASCII
+    /// URL/path token (e.g. after <c>https:</c> or <c>D:</c>) rather than triggering a slash utility command.
+    /// </summary>
+    public bool IsSlashAsciiContext => _asciiContextLatched || IsWindowsDriveColonCurrentToken();
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="ch"/> should auto-commit the active
@@ -170,9 +177,9 @@ public sealed class PunctuationMapper
         ReadOnlySpan<char> token = buffer[..len];
 
         var preserveAscii =
-            (inputChar == ':' && (_lastWasDigit || IsUriSchemeToken(token) || IsSingleAsciiLetter(token)))
-            || (inputChar == '\\' && IsWindowsDriveColon(token))
-            || (inputChar == '.' && IsWwwPrefix(token))
+            (inputChar == ':' && (_lastWasDigit || (!_asciiTokenTruncated && (IsUriSchemeToken(token) || IsSingleAsciiLetter(token)))))
+            || (inputChar is '\\' or '/' && !_asciiTokenTruncated && IsWindowsDriveColon(token))
+            || (inputChar == '.' && !_asciiTokenTruncated && IsWwwPrefix(token))
             || (_lastWasDigit && (inputChar == '.' || inputChar == ','))
             || (IsAsciiContextActive && IsAsciiContextPunctuation(inputChar));
 
@@ -218,6 +225,7 @@ public sealed class PunctuationMapper
         if (_asciiToken.Length >= MaxAsciiTokenLength)
         {
             _asciiToken.Remove(0, _asciiToken.Length - MaxAsciiTokenLength + 1);
+            _asciiTokenTruncated = true;
         }
 
         _asciiToken.Append(ch);
@@ -230,6 +238,7 @@ public sealed class PunctuationMapper
     private void ClearAsciiContext()
     {
         _asciiToken.Clear();
+        _asciiTokenTruncated = false;
         _asciiContextLatched = false;
         _lastWasDigit = false;
     }
@@ -251,23 +260,42 @@ public sealed class PunctuationMapper
             return true;
         }
 
-        if (len >= 4 && token[..4].Equals("www.", StringComparison.OrdinalIgnoreCase))
+        if (!_asciiTokenTruncated)
         {
-            return true;
-        }
+            if (IsUriSchemeWithColon(token))
+            {
+                return true;
+            }
 
-        if (len >= 3 && char.IsAsciiLetter(token[0]) && token[1] == ':' && (token[2] == '\\' || token[2] == '/'))
-        {
-            return true;
+            if (len >= 4 && token[..4].Equals("www.", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (len >= 3 && char.IsAsciiLetter(token[0]) && token[1] == ':' && (token[2] == '\\' || token[2] == '/'))
+            {
+                return true;
+            }
         }
 
         return token.IndexOf('@') >= 1;
     }
 
+    private bool IsWindowsDriveColonCurrentToken() =>
+        !_asciiTokenTruncated
+        && _asciiToken.Length == 2
+        && char.IsAsciiLetter(_asciiToken[0])
+        && _asciiToken[1] == ':';
+
     private static bool IsUriSchemeToken(ReadOnlySpan<char> token) =>
         token.Equals("http", StringComparison.OrdinalIgnoreCase)
         || token.Equals("https", StringComparison.OrdinalIgnoreCase)
         || token.Equals("ftp", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsUriSchemeWithColon(ReadOnlySpan<char> token) =>
+        token.Equals("http:", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("https:", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("ftp:", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsSingleAsciiLetter(ReadOnlySpan<char> token) =>
         token.Length == 1 && char.IsAsciiLetter(token[0]);

@@ -4,6 +4,8 @@ namespace PinyinIme.App.Native;
 
 public sealed class UnicodeTextInjector
 {
+    private const int MaxCursorLeftSteps = 16_384;
+
     public bool SendText(string text) => SendText(text, 0);
 
     public bool SendText(string text, int cursorLeftSteps)
@@ -17,40 +19,65 @@ public sealed class UnicodeTextInjector
             ? string.Empty
             : text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
-        var leftSteps = Math.Max(0, cursorLeftSteps);
-        var inputs = new List<Win32Native.INPUT>((normalized.Length + leftSteps) * 2);
+        var leftSteps = Math.Clamp(cursorLeftSteps, 0, MaxCursorLeftSteps);
+
+        var releaseLShift = leftSteps > 0 && IsKeyPressed(Win32Native.VK_LSHIFT);
+        var releaseRShift = leftSteps > 0 && IsKeyPressed(Win32Native.VK_RSHIFT);
+        var shiftReleaseCount = (releaseLShift ? 1 : 0) + (releaseRShift ? 1 : 0);
+
+        var totalInputsLong = ((long)normalized.Length + leftSteps) * 2L + shiftReleaseCount;
+        if (totalInputsLong > int.MaxValue)
+        {
+            return false;
+        }
+
+        var inputs = new Win32Native.INPUT[(int)totalInputsLong];
+        var index = 0;
 
         for (var i = 0; i < normalized.Length; i++)
         {
             var ch = normalized[i];
             if (ch == '\n')
             {
-                AppendVirtualKey(inputs, Win32Native.VK_RETURN);
+                AppendVirtualKey(inputs, ref index, Win32Native.VK_RETURN, isExtendedKey: false);
             }
             else
             {
-                AppendUnicodeChar(inputs, ch);
+                AppendUnicodeChar(inputs, ref index, ch);
             }
+        }
+
+        if (releaseLShift)
+        {
+            AppendVirtualKeyUp(inputs, ref index, Win32Native.VK_LSHIFT);
+        }
+
+        if (releaseRShift)
+        {
+            AppendVirtualKeyUp(inputs, ref index, Win32Native.VK_RSHIFT);
         }
 
         for (var i = 0; i < leftSteps; i++)
         {
-            AppendVirtualKey(inputs, Win32Native.VK_LEFT);
+            AppendVirtualKey(inputs, ref index, Win32Native.VK_LEFT, isExtendedKey: true);
         }
 
-        if (inputs.Count == 0)
-        {
-            return true;
-        }
-
-        var payload = inputs.ToArray();
-        var sent = Win32Native.SendInput((uint)payload.Length, payload, Marshal.SizeOf<Win32Native.INPUT>());
-        return sent == (uint)payload.Length;
+        var sent = Win32Native.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32Native.INPUT>());
+        return sent == (uint)inputs.Length;
     }
 
-    private static void AppendVirtualKey(List<Win32Native.INPUT> inputs, ushort virtualKey)
+    private static bool IsKeyPressed(ushort virtualKey) =>
+        (Win32Native.GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+
+    private static void AppendVirtualKey(
+        Win32Native.INPUT[] inputs,
+        ref int index,
+        ushort virtualKey,
+        bool isExtendedKey)
     {
-        inputs.Add(new Win32Native.INPUT
+        var baseFlags = isExtendedKey ? Win32Native.KEYEVENTF_EXTENDEDKEY : 0u;
+
+        inputs[index++] = new Win32Native.INPUT
         {
             type = Win32Native.INPUT_KEYBOARD,
             U = new Win32Native.InputUnion
@@ -59,14 +86,36 @@ public sealed class UnicodeTextInjector
                 {
                     wVk = virtualKey,
                     wScan = 0,
-                    dwFlags = 0,
+                    dwFlags = baseFlags,
                     time = 0,
                     dwExtraInfo = Win32Native.SelfInjectExtraInfo
                 }
             }
-        });
+        };
 
-        inputs.Add(new Win32Native.INPUT
+        inputs[index++] = new Win32Native.INPUT
+        {
+            type = Win32Native.INPUT_KEYBOARD,
+            U = new Win32Native.InputUnion
+            {
+                ki = new Win32Native.KEYBDINPUT
+                {
+                    wVk = virtualKey,
+                    wScan = 0,
+                    dwFlags = baseFlags | Win32Native.KEYEVENTF_KEYUP,
+                    time = 0,
+                    dwExtraInfo = Win32Native.SelfInjectExtraInfo
+                }
+            }
+        };
+    }
+
+    private static void AppendVirtualKeyUp(
+        Win32Native.INPUT[] inputs,
+        ref int index,
+        ushort virtualKey)
+    {
+        inputs[index++] = new Win32Native.INPUT
         {
             type = Win32Native.INPUT_KEYBOARD,
             U = new Win32Native.InputUnion
@@ -80,14 +129,17 @@ public sealed class UnicodeTextInjector
                     dwExtraInfo = Win32Native.SelfInjectExtraInfo
                 }
             }
-        });
+        };
     }
 
-    private static void AppendUnicodeChar(List<Win32Native.INPUT> inputs, char ch)
+    private static void AppendUnicodeChar(
+        Win32Native.INPUT[] inputs,
+        ref int index,
+        char ch)
     {
         var codeUnit = (ushort)ch;
 
-        inputs.Add(new Win32Native.INPUT
+        inputs[index++] = new Win32Native.INPUT
         {
             type = Win32Native.INPUT_KEYBOARD,
             U = new Win32Native.InputUnion
@@ -101,9 +153,9 @@ public sealed class UnicodeTextInjector
                     dwExtraInfo = Win32Native.SelfInjectExtraInfo
                 }
             }
-        });
+        };
 
-        inputs.Add(new Win32Native.INPUT
+        inputs[index++] = new Win32Native.INPUT
         {
             type = Win32Native.INPUT_KEYBOARD,
             U = new Win32Native.InputUnion
@@ -117,6 +169,6 @@ public sealed class UnicodeTextInjector
                     dwExtraInfo = Win32Native.SelfInjectExtraInfo
                 }
             }
-        });
+        };
     }
 }

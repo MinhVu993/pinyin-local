@@ -19,12 +19,15 @@ public static class Win32Native
 
     public const uint LLKHF_INJECTED = 0x10;
 
+    public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     public const uint KEYEVENTF_KEYUP = 0x0002;
     public const uint KEYEVENTF_UNICODE = 0x0004;
     public const uint INPUT_KEYBOARD = 1;
 
     public const ushort VK_RETURN = 0x0D;
     public const ushort VK_LEFT = 0x25;
+    public const ushort VK_LSHIFT = 0xA0;
+    public const ushort VK_RSHIFT = 0xA1;
 
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_NOACTIVATE = 0x08000000;
