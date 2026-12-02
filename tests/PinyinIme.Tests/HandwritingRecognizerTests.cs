@@ -69,3 +69,4 @@ public sealed class HandwritingRecognizerTests
         Assert.Contains(renMatches.Take(5), m => m.DisplayChar == "人");
     }
 }
+

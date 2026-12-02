@@ -38,3 +38,4 @@ public sealed class FuzzyPinyinSettings
         UanUang = UanUang
     };
 }
+

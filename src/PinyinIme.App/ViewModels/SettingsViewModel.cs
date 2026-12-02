@@ -37,6 +37,7 @@ public sealed class SettingsViewModel : ObservableObject
         SelectTabCommand = new RelayCommand<object>(SelectTab);
         SelectSkinCommand = new RelayCommand<string>(SelectSkin);
         OpenHandwritingCommand = new RelayCommand(() => OpenHandwritingRequested?.Invoke());
+        OpenVoiceCommand = new RelayCommand(() => OpenVoiceRequested?.Invoke());
         RestartAsAdminCommand = new RelayCommand(() => RestartAsAdminRequested?.Invoke(), () => !IsRunningAsAdmin);
         ResetAnchorCommand = new RelayCommand(() => ResetAnchorRequested?.Invoke());
         ToggleLanguageCommand = new RelayCommand(() => ToggleLanguageRequested?.Invoke());
@@ -48,6 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     public event Action<UserSettings>? SettingsChanged;
     public event Action? OpenHandwritingRequested;
+    public event Action? OpenVoiceRequested;
     public event Action? RestartAsAdminRequested;
     public event Action? ResetAnchorRequested;
     public event Action? ToggleLanguageRequested;
@@ -63,6 +65,7 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand<object> SelectTabCommand { get; }
     public RelayCommand<string> SelectSkinCommand { get; }
     public RelayCommand OpenHandwritingCommand { get; }
+    public RelayCommand OpenVoiceCommand { get; }
     public RelayCommand RestartAsAdminCommand { get; }
     public RelayCommand ResetAnchorCommand { get; }
     public RelayCommand ToggleLanguageCommand { get; }

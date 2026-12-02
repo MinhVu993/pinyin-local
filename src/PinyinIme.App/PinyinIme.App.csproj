@@ -15,14 +15,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\data\pinyin_dict.db"
-             Link="data\pinyin_dict.db"
-             CopyToOutputDirectory="PreserveNewest"
-             Condition="Exists('..\..\data\pinyin_dict.db')" />
-    <Content Include="..\..\data\handwriting_strokes.bin"
-             Link="data\handwriting_strokes.bin"
-             CopyToOutputDirectory="PreserveNewest"
-             Condition="Exists('..\..\data\handwriting_strokes.bin')" />
+    <Content Include="..\..\data\pinyin_dict.db" Link="data\pinyin_dict.db" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\data\pinyin_dict.db')" />
+    <Content Include="..\..\data\handwriting_strokes.bin" Link="data\handwriting_strokes.bin" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\data\handwriting_strokes.bin')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,250 @@
+<Window x:Class="PinyinIme.App.Views.VoiceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowActivated="False"
+        Topmost="True"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Focusable="False"
+        Width="440"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True">
+
+    <Grid Margin="10">
+        <Border Background="{DynamicResource ImePopupBackgroundBrush}"
+                BorderBrush="{DynamicResource ImeBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="14">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18"
+                                  ShadowDepth="4"
+                                  Direction="270"
+                                  Opacity="0.95"
+                                  Color="{DynamicResource ImeShadowColor}" />
+            </Border.Effect>
+
+            <StackPanel>
+                <!-- Draggable Header -->
+                <Border x:Name="HeaderBar"
+                        Background="{DynamicResource ImeHeaderBackgroundBrush}"
+                        CornerRadius="13,13,0,0"
+                        BorderBrush="{DynamicResource ImeDividerBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="14,9,10,9"
+                        Cursor="SizeAll"
+                        MouseLeftButtonDown="HeaderBar_MouseLeftButtonDown"
+                        MouseMove="HeaderBar_MouseMove"
+                        MouseLeftButtonUp="HeaderBar_MouseLeftButtonUp"
+                        LostMouseCapture="HeaderBar_LostMouseCapture">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="🎙 Nhập giọng nói tiếng Trung (Offline)"
+                                       FontFamily="{StaticResource ImeUiFont}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ImeTextBrush}"
+                                       VerticalAlignment="Center" />
+                            <Border Style="{StaticResource ImeAccentBadgeBorderStyle}" Margin="8,0,0,0">
+                                <TextBlock x:Name="ModelStatusBadge"
+                                           Text="Chưa tải"
+                                           Style="{StaticResource ImeAccentBadgeTextStyle}" />
+                            </Border>
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Content="✕"
+                                Width="26"
+                                Height="26"
+                                FontSize="12"
+                                Style="{StaticResource ImePagerButtonStyle}"
+                                Click="CloseButton_Click"
+                                ToolTip="Đóng (Ctrl+Shift+V)" />
+                    </Grid>
+                </Border>
+
+                <!-- Body -->
+                <StackPanel Margin="14,12,14,14">
+                    <!-- Device & Model Row -->
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="165" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Micro thu âm"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                       Margin="0,0,0,4" />
+                            <ComboBox x:Name="DeviceCombo"
+                                      DisplayMemberPath="Name"
+                                      SelectedValuePath="DeviceNumber"
+                                      Height="30"
+                                      FontSize="12" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Model Whisper (Offline)"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                       Margin="0,0,0,4" />
+                            <ComboBox x:Name="ModelCombo"
+                                      Height="30"
+                                      FontSize="12"
+                                      SelectionChanged="ModelCombo_SelectionChanged">
+                                <ComboBoxItem Content="Tiny (~75 MB · Nhanh)" />
+                                <ComboBoxItem Content="Base (~142 MB · Khuyên dùng)" />
+                                <ComboBoxItem Content="Small (~466 MB · Chuẩn nhất)" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Download Model Prompt (shown when selected model not yet downloaded) -->
+                    <Border x:Name="DownloadPanel"
+                            Background="{DynamicResource ImeWindowBgBrush}"
+                            BorderBrush="{DynamicResource ImeBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="10,8"
+                            Margin="0,0,0,10"
+                            Visibility="Collapsed">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="DownloadInfoText"
+                                           Grid.Column="0"
+                                           Text="Cần tải model Whisper 1 lần để nhận dạng offline."
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ImeSubTextBrush}"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0" />
+                                <Button x:Name="DownloadButton"
+                                        Grid.Column="1"
+                                        Content="⬇ Tải model"
+                                        Style="{StaticResource ImePrimaryButtonStyle}"
+                                        Click="DownloadButton_Click" />
+                            </Grid>
+                            <ProgressBar x:Name="DownloadProgressBar"
+                                         Height="6"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Margin="0,8,0,0"
+                                         Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Record Control + Live Audio Level Meter -->
+                    <Border Background="{DynamicResource ImeWindowBgBrush}"
+                            BorderBrush="{DynamicResource ImeBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="12,10"
+                            Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Button x:Name="RecordButton"
+                                        Grid.Column="0"
+                                        Content="🎙 Bắt đầu nói tiếng Trung"
+                                        Style="{StaticResource ImePrimaryButtonStyle}"
+                                        Height="36"
+                                        FontSize="13"
+                                        Click="RecordButton_Click" />
+
+                                <TextBlock x:Name="TimerText"
+                                           Grid.Column="1"
+                                           Text="00:00"
+                                           FontFamily="Consolas"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ImeAccentBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="12,0,0,0" />
+                            </Grid>
+
+                            <!-- Audio Level Bar -->
+                            <Border Height="8"
+                                    CornerRadius="4"
+                                    Background="{DynamicResource ImeDividerBrush}"
+                                    ClipToBounds="True">
+                                <Border x:Name="AudioLevelFill"
+                                        HorizontalAlignment="Left"
+                                        Width="0"
+                                        CornerRadius="4"
+                                        Background="{DynamicResource ImeAccentBrush}" />
+                            </Border>
+
+                            <TextBlock x:Name="StatusHintText"
+                                       Text="Nhấn 'Bắt đầu nói', đọc câu tiếng Trung rồi nhấn 'Dừng &amp; Chèn'."
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                       Margin="0,6,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Transcript Preview & Auto-Commit -->
+                    <TextBox x:Name="TranscriptBox"
+                             Height="62"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             FontFamily="{StaticResource ImeHanziFont}"
+                             FontSize="15"
+                             Padding="8,6"
+                             Background="{DynamicResource ImeSurfaceBrush}"
+                             Foreground="{DynamicResource ImeTextBrush}"
+                             BorderBrush="{DynamicResource ImeBorderBrush}"
+                             Margin="0,0,0,8" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <CheckBox x:Name="AutoCommitCheck"
+                                  Grid.Column="0"
+                                  Content="Tự động chèn khi dừng"
+                                  Style="{StaticResource ImeCheckBoxStyle}"
+                                  VerticalAlignment="Center"
+                                  Checked="AutoCommitCheck_Changed"
+                                  Unchecked="AutoCommitCheck_Changed" />
+
+                        <Button Grid.Column="1"
+                                Content="Xóa"
+                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                Click="ClearButton_Click"
+                                Margin="0,0,6,0" />
+
+                        <Button Grid.Column="2"
+                                Content="Chèn chữ"
+                                Style="{StaticResource ImePrimaryButtonStyle}"
+                                Click="InsertButton_Click" />
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

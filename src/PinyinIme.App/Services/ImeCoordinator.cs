@@ -48,6 +48,8 @@ public sealed class ImeCoordinator : IDisposable
     private SettingsWindow? _settingsWindow;
     private HandwritingRecognizer? _handwritingRecognizer;
     private HandwritingWindow? _handwritingWindow;
+    private VoiceRecognitionService? _voiceService;
+    private VoiceWindow? _voiceWindow;
     private Task? _learningTask;
 
     private long _popupRenderSeq;
@@ -129,6 +131,7 @@ public sealed class ImeCoordinator : IDisposable
             _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
             _trayIcon.SkinSelected += OnSkinSelectedFromTray;
             _trayIcon.OpenHandwritingRequested += ToggleHandwritingWindow;
+            _trayIcon.OpenVoiceRequested += ToggleVoiceWindow;
             _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
             _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
             _trayIcon.ExitRequested += _requestShutdown;
@@ -207,6 +210,7 @@ public sealed class ImeCoordinator : IDisposable
             _settingsViewModel = new SettingsViewModel(settingsSnapshot, langSnapshot, _userLexicon);
             _settingsViewModel.SettingsChanged += OnSettingsChangedFromWindow;
             _settingsViewModel.OpenHandwritingRequested += ToggleHandwritingWindow;
+            _settingsViewModel.OpenVoiceRequested += ToggleVoiceWindow;
             _settingsViewModel.RestartAsAdminRequested += RestartAsAdministrator;
             _settingsViewModel.ResetAnchorRequested += OnResetAnchorRequested;
             _settingsViewModel.ToggleLanguageRequested += OnToggleLanguageRequested;
@@ -303,6 +307,65 @@ public sealed class ImeCoordinator : IDisposable
         return _handwritingRecognizer.Recognize(strokes, _dictionary, _scriptConverter, scriptMode, maxResults: 12);
     }
 
+    public void ToggleVoiceWindow()
+    {
+        if (_disposed || _scriptConverter is null)
+        {
+            return;
+        }
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(ToggleVoiceWindow);
+            return;
+        }
+
+        if (_voiceWindow is not null && _voiceWindow.IsVisible)
+        {
+            _voiceWindow.Hide();
+            return;
+        }
+
+        _voiceService ??= new VoiceRecognitionService(_scriptConverter);
+
+        if (_voiceWindow is null)
+        {
+            VoiceModelSize initialModel;
+            bool initialAutoCommit;
+            lock (_sessionLock)
+            {
+                initialModel = _settings.VoiceModel;
+                initialAutoCommit = _settings.VoiceAutoCommit;
+            }
+
+            _voiceWindow = new VoiceWindow(
+                _voiceService,
+                () =>
+                {
+                    lock (_sessionLock) return _settings.ScriptMode;
+                },
+                initialModel,
+                initialAutoCommit);
+
+            _voiceWindow.TextRecognizedForInsert += text => CommitTextToTarget(text);
+            _voiceWindow.VoiceSettingsChanged += (model, autoCommit) =>
+            {
+                UserSettings snapshot;
+                lock (_sessionLock)
+                {
+                    _settings.VoiceModel = model;
+                    _settings.VoiceAutoCommit = autoCommit;
+                    snapshot = _settings.Clone();
+                }
+
+                SaveSettingsSafe(snapshot);
+            };
+        }
+
+        _voiceWindow.RefreshDevices();
+        _voiceWindow.Show();
+    }
+
     private bool OnKeyIntercepted(ImeKeyEvent keyEvent)
     {
         if (_disposed || _inputSession is null)
@@ -313,6 +376,12 @@ public sealed class ImeCoordinator : IDisposable
         if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed && keyEvent.Key == ImeKey.H)
         {
             _dispatcher.BeginInvoke(ToggleHandwritingWindow);
+            return true;
+        }
+
+        if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed && keyEvent.Key == ImeKey.V)
+        {
+            _dispatcher.BeginInvoke(ToggleVoiceWindow);
             return true;
         }
 
@@ -886,6 +955,15 @@ public sealed class ImeCoordinator : IDisposable
             _handwritingWindow.Close();
             _handwritingWindow = null;
         }
+
+        if (_voiceWindow is not null)
+        {
+            _voiceWindow.Close();
+            _voiceWindow = null;
+        }
+
+        _voiceService?.Dispose();
+        _voiceService = null;
 
         if (_candidateWindow is not null)
         {

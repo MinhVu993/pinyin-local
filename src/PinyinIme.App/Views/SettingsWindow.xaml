@@ -498,6 +498,33 @@
                                             VerticalAlignment="Center" />
                                 </Grid>
                             </Border>
+
+                            <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,12,0,0"
+                                    Margin="0,12,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Nhập liệu bằng giọng nói (Voice-to-Text Offline)"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeTextBrush}" />
+                                        <TextBlock Text="Nhận dạng giọng nói tiếng Trung 100% offline bằng Whisper.net, tự chuyển Giản/Phồn thể."
+                                                   Style="{StaticResource ImeMutedTextStyle}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="🎙 Mở giọng nói (Ctrl+Shift+V)"
+                                            Command="{Binding OpenVoiceCommand}"
+                                            Style="{StaticResource ImePrimaryButtonStyle}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 

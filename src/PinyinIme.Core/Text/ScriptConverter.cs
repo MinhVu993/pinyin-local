@@ -13,6 +13,10 @@ public sealed class ScriptConverter : IScriptConverter
         static () => new Opencc(OpenccConfig.S2T, isFrozen: true),
         LazyThreadSafetyMode.ExecutionAndPublication);
 
+    private static readonly Lazy<Opencc> SharedT2SConverter = new(
+        static () => new Opencc(OpenccConfig.T2S, isFrozen: true),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
     private static readonly object ConvertLock = new();
 
     /// <inheritdoc />
@@ -29,6 +33,24 @@ public sealed class ScriptConverter : IScriptConverter
         }
 
         var converter = SharedS2TConverter.Value;
+        lock (ConvertLock)
+        {
+            return converter.Convert(text, punctuation: false);
+        }
+    }
+
+    /// <inheritdoc />
+    public string ConvertFromAny(string text, ChineseScriptMode targetMode)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text ?? string.Empty;
+        }
+
+        var converter = targetMode == ChineseScriptMode.Traditional
+            ? SharedS2TConverter.Value
+            : SharedT2SConverter.Value;
+
         lock (ConvertLock)
         {
             return converter.Convert(text, punctuation: false);

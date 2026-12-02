@@ -311,3 +311,4 @@ public sealed class HandwritingRecognizer
         return (posDist / pts) + dirDist * 0.35;
     }
 }
+

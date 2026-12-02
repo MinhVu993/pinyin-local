@@ -18,6 +18,7 @@ public sealed class TrayIconController : IDisposable
     private readonly ToolStripMenuItem _skinMenuRoot;
     private readonly List<(string SkinId, ToolStripMenuItem Item)> _skinMenuItems = new();
     private readonly ToolStripMenuItem _handwritingItem;
+    private readonly ToolStripMenuItem _voiceItem;
     private readonly ToolStripMenuItem _openSettingsItem;
     private readonly ToolStripMenuItem _restartAsAdminItem;
     private readonly ToolStripMenuItem _exitItem;
@@ -61,6 +62,9 @@ public sealed class TrayIconController : IDisposable
         _handwritingItem = new ToolStripMenuItem("✍ Bảng viết tay chữ Hán (Ctrl+Shift+H)");
         _handwritingItem.Click += (_, _) => OpenHandwritingRequested?.Invoke();
 
+        _voiceItem = new ToolStripMenuItem("🎙 Nhập giọng nói tiếng Trung (Ctrl+Shift+V)");
+        _voiceItem.Click += (_, _) => OpenVoiceRequested?.Invoke();
+
         _openSettingsItem = new ToolStripMenuItem("Cài đặt...");
         _boldMenuFont = new Font(_openSettingsItem.Font, FontStyle.Bold);
         _openSettingsItem.Font = _boldMenuFont;
@@ -79,6 +83,7 @@ public sealed class TrayIconController : IDisposable
             _toggleDisplayModeItem,
             _togglePunctuationItem,
             _handwritingItem,
+            _voiceItem,
             _skinMenuRoot,
             new ToolStripSeparator(),
             _openSettingsItem,
@@ -104,6 +109,7 @@ public sealed class TrayIconController : IDisposable
     public event Action? TogglePunctuationRequested;
     public event Action<string>? SkinSelected;
     public event Action? OpenHandwritingRequested;
+    public event Action? OpenVoiceRequested;
     public event Action? OpenSettingsRequested;
     public event Action? RestartAsAdminRequested;
     public event Action? ExitRequested;

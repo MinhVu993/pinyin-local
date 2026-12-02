@@ -11,4 +11,9 @@ public interface IScriptConverter
     /// Converts <paramref name="text"/> to the target Chinese script specified by <paramref name="mode"/>.
     /// </summary>
     string Convert(string text, ChineseScriptMode mode);
+
+    /// <summary>
+    /// Converts <paramref name="text"/> from either Simplified or Traditional Chinese into <paramref name="targetMode"/>.
+    /// </summary>
+    string ConvertFromAny(string text, ChineseScriptMode targetMode);
 }

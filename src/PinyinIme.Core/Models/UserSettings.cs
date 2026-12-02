@@ -18,6 +18,8 @@ public sealed class UserSettings
     public ThemePreference Theme { get; set; } = ThemePreference.System;
     public PinyinScheme Scheme { get; set; } = PinyinScheme.Quanpin;
     public FuzzyPinyinSettings Fuzzy { get; set; } = new();
+    public VoiceModelSize VoiceModel { get; set; } = VoiceModelSize.Base;
+    public bool VoiceAutoCommit { get; set; } = true;
     public string SkinId { get; set; } = SkinCatalog.SystemSkinId;
     public double PopupOpacity { get; set; } = DefaultPopupOpacity;
     public int PopupCornerRadius { get; set; } = DefaultPopupCornerRadius;
@@ -41,6 +43,8 @@ public sealed class UserSettings
         Theme = Theme,
         Scheme = Scheme,
         Fuzzy = (Fuzzy ?? new FuzzyPinyinSettings()).Clone(),
+        VoiceModel = VoiceModel,
+        VoiceAutoCommit = VoiceAutoCommit,
         SkinId = SkinId,
         PopupOpacity = PopupOpacity,
         PopupCornerRadius = PopupCornerRadius,
@@ -70,6 +74,11 @@ public sealed class UserSettings
         if (!Enum.IsDefined(Scheme))
         {
             Scheme = PinyinScheme.Quanpin;
+        }
+
+        if (!Enum.IsDefined(VoiceModel))
+        {
+            VoiceModel = VoiceModelSize.Base;
         }
 
         Fuzzy ??= new FuzzyPinyinSettings();

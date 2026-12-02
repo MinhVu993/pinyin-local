@@ -210,3 +210,4 @@ public partial class HandwritingWindow : Window
         return screenPx;
     }
 }
+

@@ -33,6 +33,13 @@ public enum PinyinScheme
     Ziranma
 }
 
+public enum VoiceModelSize
+{
+    Tiny,
+    Base,
+    Small
+}
+
 public enum MatchKind
 {
     CustomWord,
