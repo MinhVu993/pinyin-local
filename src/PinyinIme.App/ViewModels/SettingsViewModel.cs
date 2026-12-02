@@ -1,6 +1,7 @@
 using PinyinIme.App.Services;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Storage;
+using PinyinIme.Core.Text;
 
 namespace PinyinIme.App.ViewModels;
 
@@ -16,7 +17,9 @@ public sealed class SettingsViewModel : ObservableObject
     public SettingsViewModel(
         UserSettings initialSettings,
         InputLanguageMode initialLanguage,
-        IUserLexiconStore userLexicon)
+        IUserLexiconStore userLexicon,
+        ISnippetStore? snippetStore = null,
+        IScriptConverter? scriptConverter = null)
     {
         ArgumentNullException.ThrowIfNull(initialSettings);
         ArgumentNullException.ThrowIfNull(userLexicon);
@@ -26,6 +29,9 @@ public sealed class SettingsViewModel : ObservableObject
         _languageMode = initialLanguage;
 
         CustomDict = new CustomDictViewModel(userLexicon);
+        Snippets = snippetStore is not null
+            ? new SnippetsViewModel(snippetStore, scriptConverter ?? new ScriptConverter(), () => _settings.ScriptMode)
+            : null;
         PreviewCandidate = new CandidateViewModel();
         PreviewCandidate.UpdateSamplePreview(_settings);
 
@@ -38,6 +44,7 @@ public sealed class SettingsViewModel : ObservableObject
         SelectSkinCommand = new RelayCommand<string>(SelectSkin);
         OpenHandwritingCommand = new RelayCommand(() => OpenHandwritingRequested?.Invoke());
         OpenVoiceCommand = new RelayCommand(() => OpenVoiceRequested?.Invoke());
+        OpenSnippetPaletteCommand = new RelayCommand(() => OpenSnippetPaletteRequested?.Invoke());
         RestartAsAdminCommand = new RelayCommand(() => RestartAsAdminRequested?.Invoke(), () => !IsRunningAsAdmin);
         ResetAnchorCommand = new RelayCommand(() => ResetAnchorRequested?.Invoke());
         ToggleLanguageCommand = new RelayCommand(() => ToggleLanguageRequested?.Invoke());
@@ -50,11 +57,14 @@ public sealed class SettingsViewModel : ObservableObject
     public event Action<UserSettings>? SettingsChanged;
     public event Action? OpenHandwritingRequested;
     public event Action? OpenVoiceRequested;
+    public event Action? OpenSnippetPaletteRequested;
     public event Action? RestartAsAdminRequested;
     public event Action? ResetAnchorRequested;
     public event Action? ToggleLanguageRequested;
 
     public CustomDictViewModel CustomDict { get; }
+
+    public SnippetsViewModel? Snippets { get; }
 
     public CandidateViewModel PreviewCandidate { get; }
 
@@ -66,6 +76,7 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand<string> SelectSkinCommand { get; }
     public RelayCommand OpenHandwritingCommand { get; }
     public RelayCommand OpenVoiceCommand { get; }
+    public RelayCommand OpenSnippetPaletteCommand { get; }
     public RelayCommand RestartAsAdminCommand { get; }
     public RelayCommand ResetAnchorCommand { get; }
     public RelayCommand ToggleLanguageCommand { get; }
@@ -79,12 +90,13 @@ public sealed class SettingsViewModel : ObservableObject
         get => _selectedTabIndex;
         set
         {
-            var clamped = Math.Clamp(value, 0, 3);
+            var clamped = Math.Clamp(value, 0, 4);
             if (SetProperty(ref _selectedTabIndex, clamped))
             {
                 OnPropertyChanged(nameof(IsGeneralTab));
                 OnPropertyChanged(nameof(IsAppearanceTab));
                 OnPropertyChanged(nameof(IsCustomDictTab));
+                OnPropertyChanged(nameof(IsSnippetsTab));
                 OnPropertyChanged(nameof(IsSandboxTab));
             }
         }
@@ -93,7 +105,8 @@ public sealed class SettingsViewModel : ObservableObject
     public bool IsGeneralTab => _selectedTabIndex == 0;
     public bool IsAppearanceTab => _selectedTabIndex == 1;
     public bool IsCustomDictTab => _selectedTabIndex == 2;
-    public bool IsSandboxTab => _selectedTabIndex == 3;
+    public bool IsSnippetsTab => _selectedTabIndex == 3;
+    public bool IsSandboxTab => _selectedTabIndex == 4;
 
     public bool IsChineseActive => _languageMode == InputLanguageMode.Chinese;
 
@@ -114,6 +127,7 @@ public sealed class SettingsViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsSimplified));
                 OnPropertyChanged(nameof(IsTraditional));
                 OnPropertyChanged(nameof(StatusText));
+                Snippets?.RefreshPreview();
                 NotifySettingsUpdated();
             }
         }
@@ -130,6 +144,7 @@ public sealed class SettingsViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsSimplified));
                 OnPropertyChanged(nameof(IsTraditional));
                 OnPropertyChanged(nameof(StatusText));
+                Snippets?.RefreshPreview();
                 NotifySettingsUpdated();
             }
         }
@@ -171,6 +186,20 @@ public sealed class SettingsViewModel : ObservableObject
             if (_settings.ShiftToggleEnabled != value)
             {
                 _settings.ShiftToggleEnabled = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool SnippetsInEnglishMode
+    {
+        get => _settings.SnippetsInEnglishMode;
+        set
+        {
+            if (_settings.SnippetsInEnglishMode != value)
+            {
+                _settings.SnippetsInEnglishMode = value;
                 OnPropertyChanged();
                 NotifySettingsUpdated();
             }
@@ -435,6 +464,7 @@ public sealed class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(ChinesePunctuation));
             OnPropertyChanged(nameof(EnableLearning));
             OnPropertyChanged(nameof(ShiftToggleEnabled));
+            OnPropertyChanged(nameof(SnippetsInEnglishMode));
             OnPropertyChanged(nameof(StartWithWindows));
             OnPropertyChanged(nameof(ThemeIndex));
             OnPropertyChanged(nameof(IsLearningMode));
@@ -463,6 +493,7 @@ public sealed class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(FuzzyUanUang));
 
             PreviewCandidate.UpdateSamplePreview(_settings);
+            Snippets?.RefreshPreview();
         }
         finally
         {

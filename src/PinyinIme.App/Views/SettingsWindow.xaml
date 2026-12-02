@@ -258,6 +258,46 @@
             <Setter Property="Padding" Value="7,2" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
+
+        <!-- Variable Insertion Chip Button -->
+        <Style x:Key="SnippetVarChipButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ImeBadgeBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ImeBadgeTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ImeBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ChipBd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="11"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChipBd" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                <Setter TargetName="ChipBd" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ChipBd" Property="Opacity" Value="0.82" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -357,12 +397,18 @@
                                  IsChecked="{Binding IsCustomDictTab, Mode=OneWay}"
                                  Command="{Binding SelectTabCommand}"
                                  CommandParameter="2" />
+                    <RadioButton Content="Đoạn mẫu (Snippets)"
+                                 GroupName="SettingsNav"
+                                 Style="{StaticResource NavItemButtonStyle}"
+                                 IsChecked="{Binding IsSnippetsTab, Mode=OneWay}"
+                                 Command="{Binding SelectTabCommand}"
+                                 CommandParameter="3" />
                     <RadioButton Content="Thử gõ &amp; Trợ giúp"
                                  GroupName="SettingsNav"
                                  Style="{StaticResource NavItemButtonStyle}"
                                  IsChecked="{Binding IsSandboxTab, Mode=OneWay}"
                                  Command="{Binding SelectTabCommand}"
-                                 CommandParameter="3" />
+                                 CommandParameter="4" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -418,6 +464,11 @@
                             <CheckBox Content="Nhấn nhanh phím Shift để chuyển Trung ↔ Anh (luôn hỗ trợ Ctrl+Space)"
                                       IsChecked="{Binding ShiftToggleEnabled}"
                                       Style="{StaticResource ImeCheckBoxStyle}" />
+
+                            <CheckBox Content="Bật gõ tắt đoạn mẫu (/...) ngay cả khi ở chế độ Tiếng Anh"
+                                      IsChecked="{Binding SnippetsInEnglishMode}"
+                                      Style="{StaticResource ImeCheckBoxStyle}"
+                                      Margin="0,9,0,0" />
                         </StackPanel>
                     </Border>
 
@@ -521,6 +572,33 @@
                                     <Button Grid.Column="1"
                                             Content="🎙 Mở giọng nói (Ctrl+Shift+V)"
                                             Command="{Binding OpenVoiceCommand}"
+                                            Style="{StaticResource ImePrimaryButtonStyle}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,12,0,0"
+                                    Margin="0,12,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Kho đoạn văn bản mẫu nhanh (Snippets)"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeTextBrush}" />
+                                        <TextBlock Text="Gõ /mã-tắt ở mọi nơi hoặc mở bảng tìm nhanh bằng phím tắt để chèn mẫu nhiều dòng, tự bung ngày/giờ/clipboard."
+                                                   Style="{StaticResource ImeMutedTextStyle}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="📋 Mở bảng mẫu (Ctrl+Shift+P)"
+                                            Command="{Binding OpenSnippetPaletteCommand}"
                                             Style="{StaticResource ImePrimaryButtonStyle}"
                                             VerticalAlignment="Center" />
                                 </Grid>
@@ -1291,7 +1369,411 @@
                 </Grid>
             </Grid>
 
-            <!-- TAB 3: Thử gõ & Trợ giúp -->
+            <!-- TAB 3: Đoạn mẫu (Snippets) — outer Grid binds Visibility to SettingsViewModel; inner Grid binds DataContext to Snippets -->
+            <Grid Visibility="{Binding IsSnippetsTab, Converter={StaticResource BoolToVisibility}}">
+                <Grid DataContext="{Binding Snippets}"
+                      Margin="24,20">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <TextBlock Text="Kho đoạn văn bản mẫu (Snippets)" Style="{StaticResource ImeHeadingTextStyle}" />
+                            <TextBlock Text="Gõ /mã-tắt ở mọi ứng dụng hoặc nhấn Ctrl+Shift+P để tìm &amp; chèn nhanh. Dữ liệu lưu tại snippets.json."
+                                       Style="{StaticResource ImeSubTextStyle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                        <Border Grid.Column="1"
+                                Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                                VerticalAlignment="Top"
+                                Margin="0,3,0,0">
+                            <TextBlock Text="{Binding SnippetCountText}"
+                                       Style="{StaticResource ImeAccentBadgeTextStyle}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Search + Category Filter + Import / Export / Open JSON Toolbar -->
+                    <Grid Grid.Row="1" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0" Margin="0,0,8,0">
+                            <TextBox x:Name="SnippetsSearchBox"
+                                     Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource ImeTextBoxStyle}"
+                                     ToolTip="Tìm theo mã tắt (/sig), tiêu đề hoặc nội dung" />
+                            <TextBlock Text="Tìm theo mã tắt (/sig), tiêu đề hoặc nội dung..."
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,10,0"
+                                       TextTrimming="CharacterEllipsis"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SnippetsSearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding FilterCategories}"
+                                  SelectedItem="{Binding SelectedFilterCategory}"
+                                  Style="{StaticResource ImeComboBoxStyle}"
+                                  Width="135"
+                                  Margin="0,0,8,0"
+                                  ToolTip="Lọc đoạn mẫu theo nhóm" />
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <Button Content="Nhập"
+                                    Command="{Binding ImportCommand}"
+                                    Style="{StaticResource ImeSecondaryButtonStyle}"
+                                    Padding="10,6"
+                                    Margin="0,0,6,0"
+                                    ToolTip="Nhập đoạn mẫu từ tệp JSON hoặc CSV" />
+                            <Button Content="Xuất"
+                                    Command="{Binding ExportCommand}"
+                                    Style="{StaticResource ImeSecondaryButtonStyle}"
+                                    Padding="10,6"
+                                    Margin="0,0,6,0"
+                                    ToolTip="Xuất toàn bộ đoạn mẫu ra tệp JSON hoặc CSV" />
+                            <Button Content="Mở JSON"
+                                    Command="{Binding OpenJsonFileCommand}"
+                                    Style="{StaticResource ImeSecondaryButtonStyle}"
+                                    Padding="10,6"
+                                    ToolTip="{Binding JsonFilePath}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Two-Column Master-Detail -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.95*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="1.25*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Column: Snippet List Card -->
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource ImeSurfaceBrush}"
+                                BorderBrush="{DynamicResource ImeBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="4">
+                            <Grid>
+                                <ListBox ItemsSource="{Binding Snippets}"
+                                         SelectedItem="{Binding SelectedSnippet, Mode=TwoWay}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="0,1" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                            <Setter Property="Cursor" Value="Hand" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="RowBorder"
+                                                                CornerRadius="8"
+                                                                Padding="6,7,9,7"
+                                                                Background="Transparent"
+                                                                SnapsToDevicePixels="True">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+
+                                                                <Border x:Name="SelectionIndicator"
+                                                                        Grid.Column="0"
+                                                                        Width="3"
+                                                                        CornerRadius="1.5"
+                                                                        Margin="0,1,8,1"
+                                                                        Background="{DynamicResource ImeAccentBrush}"
+                                                                        Visibility="Hidden" />
+
+                                                                <ContentPresenter Grid.Column="1" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                                <Setter TargetName="SelectionIndicator" Property="Visibility" Value="Visible" />
+                                                            </Trigger>
+                                                            <MultiTrigger>
+                                                                <MultiTrigger.Conditions>
+                                                                    <Condition Property="IsSelected" Value="False" />
+                                                                    <Condition Property="IsMouseOver" Value="True" />
+                                                                </MultiTrigger.Conditions>
+                                                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                                            </MultiTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <Border Grid.Column="0"
+                                                            Style="{StaticResource ImeAccentBadgeBorderStyle}">
+                                                        <TextBlock Text="{Binding TriggerDisplay}"
+                                                                   Style="{StaticResource ImeAccentBadgeTextStyle}"
+                                                                   FontSize="11.5" />
+                                                    </Border>
+
+                                                    <Border Grid.Column="2"
+                                                            Style="{StaticResource ImeBadgeBorderStyle}"
+                                                            Margin="6,0,0,0">
+                                                        <TextBlock Text="{Binding Category}"
+                                                                   Style="{StaticResource ImeBadgeTextStyle}"
+                                                                   FontSize="10.5" />
+                                                    </Border>
+                                                </Grid>
+
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontFamily="{StaticResource ImeUiFont}"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource ImeTextBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,4,0,0" />
+
+                                                <TextBlock Text="{Binding SingleLinePreview}"
+                                                           FontFamily="{StaticResource ImeHanziFont}"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource ImeSubTextBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock Text="Không có đoạn mẫu nào phù hợp — bấm 'Tạo mới' hoặc soạn mẫu bên phải."
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource ImeMutedBrush}"
+                                           TextWrapping="Wrap"
+                                           TextAlignment="Center"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="16,0"
+                                           IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Snippets.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+
+                        <!-- Right Column: Editor Card -->
+                        <ScrollViewer Grid.Column="2"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <Border Style="{StaticResource ImeCardBorderStyle}" Padding="14">
+                                <StackPanel>
+                                    <!-- Row 1: Trigger + Category -->
+                                    <Grid Margin="0,0,0,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.15*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="0.85*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Mã tắt *" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0"
+                                                        Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                                                        CornerRadius="6"
+                                                        Padding="9,6"
+                                                        Margin="0,0,6,0"
+                                                        VerticalAlignment="Stretch">
+                                                    <TextBlock Text="/"
+                                                               Style="{StaticResource ImeAccentBadgeTextStyle}"
+                                                               FontSize="13.5"
+                                                               FontWeight="Bold" />
+                                                </Border>
+                                                <TextBox Grid.Column="1"
+                                                         Text="{Binding EditTrigger, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource ImeTextBoxStyle}"
+                                                         MaxLength="33"
+                                                         ToolTip="Mã tắt gồm chữ cái a–z, số 0–9, '-' hoặc '_' (ví dụ: sig, bank, addr)" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Nhóm" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding EditCategory, UpdateSourceTrigger=PropertyChanged}"
+                                                     Style="{StaticResource ImeTextBoxStyle}"
+                                                     MaxLength="32"
+                                                     ToolTip="Ví dụ: Chung, Giao tiếp, Công việc, Kinh doanh" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Row 2: Title -->
+                                    <StackPanel Margin="0,0,0,9">
+                                        <TextBlock Text="Tiêu đề *" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource ImeTextBoxStyle}"
+                                                 MaxLength="120" />
+                                    </StackPanel>
+
+                                    <!-- Row 3: Content -->
+                                    <StackPanel Margin="0,0,0,9">
+                                        <TextBlock Text="Nội dung *" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="SnippetContentBox"
+                                                 Text="{Binding EditContent, UpdateSourceTrigger=PropertyChanged}"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 VerticalContentAlignment="Top"
+                                                 Height="96"
+                                                 FontFamily="{StaticResource ImeHanziFont}"
+                                                 Style="{StaticResource ImeTextBoxStyle}" />
+                                    </StackPanel>
+
+                                    <!-- Row 4: Variable Insertion Chips -->
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Text="Chèn biến nhanh:" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,5" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Content="{}{date}"
+                                                    Tag="{}{date}"
+                                                    Click="OnInsertVariableChipClick"
+                                                    Style="{StaticResource SnippetVarChipButtonStyle}"
+                                                    ToolTip="Ngày hiện tại theo chuẩn ISO (yyyy-MM-dd, ví dụ: 2026-12-02)" />
+                                            <Button Content="{}{date_vn}"
+                                                    Tag="{}{date_vn}"
+                                                    Click="OnInsertVariableChipClick"
+                                                    Style="{StaticResource SnippetVarChipButtonStyle}"
+                                                    ToolTip="Ngày hiện tại theo định dạng Việt Nam (dd/MM/yyyy)" />
+                                            <Button Content="{}{date_cn}"
+                                                    Tag="{}{date_cn}"
+                                                    Click="OnInsertVariableChipClick"
+                                                    Style="{StaticResource SnippetVarChipButtonStyle}"
+                                                    ToolTip="Ngày hiện tại tiếng Trung (yyyy年M月d日)" />
+                                            <Button Content="{}{time}"
+                                                    Tag="{}{time}"
+                                                    Click="OnInsertVariableChipClick"
+                                                    Style="{StaticResource SnippetVarChipButtonStyle}"
+                                                    ToolTip="Giờ hiện tại theo định dạng 24h (HH:mm)" />
+                                            <Button Content="{}{clipboard}"
+                                                    Tag="{}{clipboard}"
+                                                    Click="OnInsertVariableChipClick"
+                                                    Style="{StaticResource SnippetVarChipButtonStyle}"
+                                                    ToolTip="Chèn nội dung văn bản hiện có trong Clipboard khi bung mẫu" />
+                                            <Button Content="{}{cursor}"
+                                                    Tag="{}{cursor}"
+                                                    Click="OnInsertVariableChipClick"
+                                                    Style="{StaticResource SnippetVarChipButtonStyle}"
+                                                    ToolTip="Đặt vị trí con trỏ gõ sau khi chèn xong đoạn mẫu" />
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <!-- Row 5: Live Expansion Preview -->
+                                    <Border Background="{DynamicResource ImeWindowBgBrush}"
+                                            BorderBrush="{DynamicResource ImeDividerBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10,7"
+                                            Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="Xem trước kết quả bung (│ = vị trí con trỏ)"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                                       Margin="0,0,0,4" />
+                                            <ScrollViewer MaxHeight="74"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled">
+                                                <TextBlock Text="{Binding LivePreviewText}"
+                                                           FontFamily="{StaticResource ImeHanziFont}"
+                                                           FontSize="12.5"
+                                                           Foreground="{DynamicResource ImeTextBrush}"
+                                                           TextWrapping="Wrap" />
+                                            </ScrollViewer>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Row 6: Action Buttons -->
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{Binding SaveButtonText}"
+                                                Command="{Binding SaveCommand}"
+                                                Style="{StaticResource ImePrimaryButtonStyle}"
+                                                Padding="14,6"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="Tạo mới"
+                                                Command="{Binding NewSnippetCommand}"
+                                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                                Padding="12,6"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="Xóa mẫu"
+                                                Command="{Binding DeleteSelectedCommand}"
+                                                Style="{StaticResource ImeSecondaryButtonStyle}"
+                                                Padding="12,6" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- Status Line -->
+                    <TextBlock Grid.Row="3"
+                               Text="{Binding StatusMessage}"
+                               Style="{StaticResource ImeSubTextStyle}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding StatusMessage}"
+                               Margin="2,8,0,0" />
+                </Grid>
+            </Grid>
+
+            <!-- TAB 4: Thử gõ & Trợ giúp -->
             <ScrollViewer Visibility="{Binding IsSandboxTab, Converter={StaticResource BoolToVisibility}}"
                           VerticalScrollBarVisibility="Auto"
                           Padding="24,20">
@@ -1331,6 +1813,8 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
@@ -1388,10 +1872,20 @@
                                 </Border>
                                 <TextBlock Grid.Row="8" Grid.Column="1" Text="Enter xuất chữ Latin gốc · Esc hủy chuỗi đang gõ" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
 
-                                <Border Grid.Row="9" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}">
+                                <Border Grid.Row="9" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
                                     <TextBlock Text="v thay ü · ' tách âm" FontSize="12" FontWeight="SemiBold" />
                                 </Border>
-                                <TextBlock Grid.Row="9" Grid.Column="1" Text="Gõ lvse → 绿色 · Gõ xi'an → 西安 (không nhầm với 先)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="9" Grid.Column="1" Text="Gõ lvse → 绿色 · Gõ xi'an → 西安 (không nhầm với 先)" Style="{StaticResource ImeSubTextStyle}" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="10" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}" Margin="0,0,0,7">
+                                    <TextBlock Text="/mã-tắt" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="10" Grid.Column="1" Text="Gõ nhanh đoạn văn bản mẫu (Snippets), tự bung ngày/giờ/clipboard &amp; vị trí con trỏ" Style="{StaticResource ImeSubTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,7" />
+
+                                <Border Grid.Row="11" Grid.Column="0" Style="{StaticResource KeyCapBorderStyle}">
+                                    <TextBlock Text="Ctrl + Shift + P" FontSize="12" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Grid.Row="11" Grid.Column="1" Text="Mở / đóng bảng tìm &amp; chèn nhanh đoạn văn bản mẫu" Style="{StaticResource ImeSubTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </Grid>
                         </StackPanel>
                     </Border>

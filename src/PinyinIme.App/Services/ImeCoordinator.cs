@@ -242,14 +242,24 @@ public sealed class ImeCoordinator : IDisposable
                 langSnapshot = _inputSession.LanguageMode;
             }
 
-            _settingsViewModel = new SettingsViewModel(settingsSnapshot, langSnapshot, _userLexicon);
+            _settingsViewModel = new SettingsViewModel(
+                settingsSnapshot,
+                langSnapshot,
+                _userLexicon,
+                _snippetStore,
+                _scriptConverter);
             _settingsViewModel.SettingsChanged += OnSettingsChangedFromWindow;
             _settingsViewModel.OpenHandwritingRequested += ToggleHandwritingWindow;
             _settingsViewModel.OpenVoiceRequested += ToggleVoiceWindow;
+            _settingsViewModel.OpenSnippetPaletteRequested += ToggleSnippetPaletteWindow;
             _settingsViewModel.RestartAsAdminRequested += RestartAsAdministrator;
             _settingsViewModel.ResetAnchorRequested += OnResetAnchorRequested;
             _settingsViewModel.ToggleLanguageRequested += OnToggleLanguageRequested;
             _settingsViewModel.CustomDict.LexiconChanged += OnLexiconChanged;
+            if (_settingsViewModel.Snippets is not null)
+            {
+                _settingsViewModel.Snippets.SnippetsChanged += OnSnippetsChanged;
+            }
 
             _settingsWindow = new SettingsWindow(_settingsViewModel);
         }
@@ -264,6 +274,7 @@ public sealed class ImeCoordinator : IDisposable
             }
 
             _settingsViewModel?.SyncFromState(settingsSnapshot, langSnapshot);
+            _settingsViewModel?.Snippets?.ReloadSnippets(preserveFormEdits: true);
         }
 
         if (!_settingsWindow.IsVisible)
@@ -1042,6 +1053,29 @@ public sealed class ImeCoordinator : IDisposable
         }
     }
 
+    private void OnSnippetsChanged()
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        ChineseScriptMode scriptMode;
+        lock (_sessionLock)
+        {
+            scriptMode = _settings.ScriptMode;
+            if (_inputSession.IsComposing)
+            {
+                _inputSession.UpdateSettings(_settings);
+            }
+        }
+
+        if (_snippetPaletteWindow is not null && _snippetPaletteWindow.IsVisible)
+        {
+            _snippetPaletteWindow.ViewModel.Refresh(scriptMode, clearQuery: false);
+        }
+    }
+
     private void ApplyResultFromUi(InputResult result, UserSettings settingsSnapshot)
     {
         EnqueueLearnedItems(result.LearnedItems);
@@ -1113,7 +1147,20 @@ public sealed class ImeCoordinator : IDisposable
             {
                 try
                 {
-                    _snippetStore?.RecordUse(snippetId);
+                    if (_snippetStore is not null)
+                    {
+                        _snippetStore.RecordUse(snippetId);
+                        if (!_disposed)
+                        {
+                            _ = _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                            {
+                                if (!_disposed)
+                                {
+                                    _settingsViewModel?.Snippets?.ReloadSnippets(preserveFormEdits: true);
+                                }
+                            });
+                        }
+                    }
                 }
                 catch
                 {
@@ -1259,6 +1306,23 @@ public sealed class ImeCoordinator : IDisposable
         }
 
         Volatile.Write(ref _snippetPaletteHwnd, IntPtr.Zero);
+
+        if (_settingsViewModel is not null)
+        {
+            _settingsViewModel.SettingsChanged -= OnSettingsChangedFromWindow;
+            _settingsViewModel.OpenHandwritingRequested -= ToggleHandwritingWindow;
+            _settingsViewModel.OpenVoiceRequested -= ToggleVoiceWindow;
+            _settingsViewModel.OpenSnippetPaletteRequested -= ToggleSnippetPaletteWindow;
+            _settingsViewModel.RestartAsAdminRequested -= RestartAsAdministrator;
+            _settingsViewModel.ResetAnchorRequested -= OnResetAnchorRequested;
+            _settingsViewModel.ToggleLanguageRequested -= OnToggleLanguageRequested;
+            _settingsViewModel.CustomDict.LexiconChanged -= OnLexiconChanged;
+            if (_settingsViewModel.Snippets is not null)
+            {
+                _settingsViewModel.Snippets.SnippetsChanged -= OnSnippetsChanged;
+            }
+            _settingsViewModel = null;
+        }
 
         if (_settingsWindow is not null)
         {
