@@ -1866,22 +1866,23 @@
                                     </Border>
 
                                     <!-- Row 6: Action Buttons -->
-                                    <StackPanel Orientation="Horizontal">
+                                    <WrapPanel Orientation="Horizontal">
                                         <Button Content="{Binding SaveButtonText}"
                                                 Command="{Binding SaveCommand}"
                                                 Style="{StaticResource ImePrimaryButtonStyle}"
                                                 Padding="14,6"
-                                                Margin="0,0,8,0" />
+                                                Margin="0,0,8,6" />
                                         <Button Content="Tạo mới"
                                                 Command="{Binding NewSnippetCommand}"
                                                 Style="{StaticResource ImeSecondaryButtonStyle}"
                                                 Padding="12,6"
-                                                Margin="0,0,8,0" />
+                                                Margin="0,0,8,6" />
                                         <Button Content="Xóa mẫu"
                                                 Command="{Binding DeleteSelectedCommand}"
                                                 Style="{StaticResource ImeSecondaryButtonStyle}"
-                                                Padding="12,6" />
-                                    </StackPanel>
+                                                Padding="12,6"
+                                                Margin="0,0,0,6" />
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
                         </ScrollViewer>

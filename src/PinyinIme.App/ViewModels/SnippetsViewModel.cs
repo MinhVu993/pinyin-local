@@ -220,7 +220,7 @@ public sealed class SnippetsViewModel : ObservableObject
         _isReloading = true;
         try
         {
-            (filterCollectionRebuilt, editableCollectionRebuilt) = ReloadCategoriesNoLock();
+            (filterCollectionRebuilt, editableCollectionRebuilt) = ReloadCategories();
             var entries = QueryMatchingEntries();
 
             Snippets.Clear();
@@ -271,7 +271,7 @@ public sealed class SnippetsViewModel : ObservableObject
         }
     }
 
-    private (bool FilterChanged, bool EditableChanged) ReloadCategoriesNoLock()
+    private (bool FilterChanged, bool EditableChanged) ReloadCategories()
     {
         var storeCategories = _snippetStore.GetCategories();
 
@@ -415,9 +415,11 @@ public sealed class SnippetsViewModel : ObservableObject
             return;
         }
 
-        var category = string.IsNullOrWhiteSpace(EditCategory)
+        var trimmedCategory = EditCategory.Trim();
+        var category = string.IsNullOrWhiteSpace(trimmedCategory)
+            || string.Equals(trimmedCategory, AllCategory, StringComparison.OrdinalIgnoreCase)
             ? SnippetEntry.DefaultCategory
-            : EditCategory.Trim();
+            : trimmedCategory;
 
         try
         {
@@ -545,10 +547,9 @@ public sealed class SnippetsViewModel : ObservableObject
                 ? _snippetStore.ImportCsv(content)
                 : _snippetStore.ImportJson(content);
 
-            ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
-
             if (importedCount > 0)
             {
+                ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
                 StatusMessage = $"Đã nhập {importedCount} đoạn mẫu từ \"{Path.GetFileName(dialog.FileName)}\".";
                 SnippetsChanged?.Invoke();
             }
@@ -625,7 +626,7 @@ public sealed class SnippetsViewModel : ObservableObject
                 File.WriteAllText(path, _snippetStore.ExportJson(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             }
 
-            Process.Start(new ProcessStartInfo
+            using var _ = Process.Start(new ProcessStartInfo
             {
                 FileName = path,
                 UseShellExecute = true

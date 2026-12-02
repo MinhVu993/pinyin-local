@@ -31,29 +31,17 @@ public partial class SettingsWindow : Window
 
     private void OnInsertVariableChipClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.Button { Tag: string token } || string.IsNullOrEmpty(token))
+        if (ViewModel.Snippets is null
+            || sender is not System.Windows.Controls.Button { Tag: string token }
+            || string.IsNullOrEmpty(token))
         {
             return;
         }
 
-        var text = SnippetContentBox.Text ?? string.Empty;
-        var start = Math.Clamp(SnippetContentBox.SelectionStart, 0, text.Length);
-        var length = Math.Clamp(SnippetContentBox.SelectionLength, 0, text.Length - start);
-
-        var updated = string.Concat(
-            text.AsSpan(0, start),
-            token,
-            text.AsSpan(start + length));
-
-        SnippetContentBox.Text = updated;
-        if (ViewModel.Snippets is not null)
-        {
-            ViewModel.Snippets.EditContent = updated;
-        }
-
-        var nextCaret = start + token.Length;
+        var start = SnippetContentBox.SelectionStart;
+        SnippetContentBox.SelectedText = token;
         SnippetContentBox.SelectionLength = 0;
-        SnippetContentBox.CaretIndex = nextCaret;
+        SnippetContentBox.CaretIndex = start + token.Length;
         SnippetContentBox.Focus();
     }
 }

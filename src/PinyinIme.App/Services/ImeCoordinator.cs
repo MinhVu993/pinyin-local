@@ -1154,7 +1154,7 @@ public sealed class ImeCoordinator : IDisposable
                         {
                             _ = _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
                             {
-                                if (!_disposed)
+                                if (!_disposed && _settingsWindow is { IsVisible: true })
                                 {
                                     _settingsViewModel?.Snippets?.ReloadSnippets(preserveFormEdits: true);
                                 }
