@@ -16,6 +16,8 @@ public sealed class UserSettings
     public ChineseScriptMode ScriptMode { get; set; } = ChineseScriptMode.Simplified;
     public CandidateDisplayMode DisplayMode { get; set; } = CandidateDisplayMode.Learning;
     public ThemePreference Theme { get; set; } = ThemePreference.System;
+    public PinyinScheme Scheme { get; set; } = PinyinScheme.Quanpin;
+    public FuzzyPinyinSettings Fuzzy { get; set; } = new();
     public string SkinId { get; set; } = SkinCatalog.SystemSkinId;
     public double PopupOpacity { get; set; } = DefaultPopupOpacity;
     public int PopupCornerRadius { get; set; } = DefaultPopupCornerRadius;
@@ -37,6 +39,8 @@ public sealed class UserSettings
         ScriptMode = ScriptMode,
         DisplayMode = DisplayMode,
         Theme = Theme,
+        Scheme = Scheme,
+        Fuzzy = (Fuzzy ?? new FuzzyPinyinSettings()).Clone(),
         SkinId = SkinId,
         PopupOpacity = PopupOpacity,
         PopupCornerRadius = PopupCornerRadius,
@@ -63,5 +67,11 @@ public sealed class UserSettings
             ? Math.Clamp(PopupOpacity, MinPopupOpacity, MaxPopupOpacity)
             : DefaultPopupOpacity;
         PopupCornerRadius = Math.Clamp(PopupCornerRadius, MinPopupCornerRadius, MaxPopupCornerRadius);
+        if (!Enum.IsDefined(Scheme))
+        {
+            Scheme = PinyinScheme.Quanpin;
+        }
+
+        Fuzzy ??= new FuzzyPinyinSettings();
     }
 }

@@ -19,6 +19,10 @@
              Link="data\pinyin_dict.db"
              CopyToOutputDirectory="PreserveNewest"
              Condition="Exists('..\..\data\pinyin_dict.db')" />
+    <Content Include="..\..\data\handwriting_strokes.bin"
+             Link="data\handwriting_strokes.bin"
+             CopyToOutputDirectory="PreserveNewest"
+             Condition="Exists('..\..\data\handwriting_strokes.bin')" />
   </ItemGroup>
 
 </Project>

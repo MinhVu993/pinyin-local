@@ -66,3 +66,4 @@ public sealed class SkinCardViewModel : ObservableObject
         set => SetProperty(ref _isSelected, value);
     }
 }
+

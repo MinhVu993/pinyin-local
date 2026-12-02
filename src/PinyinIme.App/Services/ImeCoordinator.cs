@@ -7,6 +7,7 @@ using PinyinIme.App.Native;
 using PinyinIme.App.ViewModels;
 using PinyinIme.App.Views;
 using PinyinIme.Core.Engine;
+using PinyinIme.Core.Handwriting;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Services;
 using PinyinIme.Core.Storage;
@@ -45,6 +46,8 @@ public sealed class ImeCoordinator : IDisposable
     private TrayIconController? _trayIcon;
     private SettingsViewModel? _settingsViewModel;
     private SettingsWindow? _settingsWindow;
+    private HandwritingRecognizer? _handwritingRecognizer;
+    private HandwritingWindow? _handwritingWindow;
     private Task? _learningTask;
 
     private long _popupRenderSeq;
@@ -125,6 +128,7 @@ public sealed class ImeCoordinator : IDisposable
             _trayIcon.ToggleDisplayModeRequested += OnToggleDisplayModeRequested;
             _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
             _trayIcon.SkinSelected += OnSkinSelectedFromTray;
+            _trayIcon.OpenHandwritingRequested += ToggleHandwritingWindow;
             _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
             _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
             _trayIcon.ExitRequested += _requestShutdown;
@@ -202,6 +206,7 @@ public sealed class ImeCoordinator : IDisposable
 
             _settingsViewModel = new SettingsViewModel(settingsSnapshot, langSnapshot, _userLexicon);
             _settingsViewModel.SettingsChanged += OnSettingsChangedFromWindow;
+            _settingsViewModel.OpenHandwritingRequested += ToggleHandwritingWindow;
             _settingsViewModel.RestartAsAdminRequested += RestartAsAdministrator;
             _settingsViewModel.ResetAnchorRequested += OnResetAnchorRequested;
             _settingsViewModel.ToggleLanguageRequested += OnToggleLanguageRequested;
@@ -238,11 +243,77 @@ public sealed class ImeCoordinator : IDisposable
         _settingsWindow.Focus();
     }
 
+    public void ToggleHandwritingWindow()
+    {
+        if (_disposed || _dictionary is null || _scriptConverter is null)
+        {
+            return;
+        }
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(ToggleHandwritingWindow);
+            return;
+        }
+
+        if (_handwritingWindow is not null && _handwritingWindow.IsVisible)
+        {
+            _handwritingWindow.Hide();
+            return;
+        }
+
+        if (_handwritingRecognizer is null)
+        {
+            var hwPath = ResolveDataFilePath("handwriting_strokes.bin");
+            if (hwPath is null)
+            {
+                _trayIcon?.ShowBalloon(
+                    "Thiếu dữ liệu viết tay",
+                    "Không tìm thấy tệp 'data\\handwriting_strokes.bin'.");
+                return;
+            }
+
+            _handwritingRecognizer = new HandwritingRecognizer(hwPath);
+        }
+
+        if (_handwritingWindow is null)
+        {
+            _handwritingWindow = new HandwritingWindow(RecognizeHandwritingStrokes);
+            _handwritingWindow.CharacterSelected += ch => CommitTextToTarget(ch);
+        }
+
+        _handwritingWindow.SyncPenColor();
+        _handwritingWindow.Show();
+    }
+
+    private IReadOnlyList<HandwritingMatch> RecognizeHandwritingStrokes(
+        IReadOnlyList<IReadOnlyList<StrokePoint>> strokes)
+    {
+        if (_handwritingRecognizer is null)
+        {
+            return Array.Empty<HandwritingMatch>();
+        }
+
+        ChineseScriptMode scriptMode;
+        lock (_sessionLock)
+        {
+            scriptMode = _settings.ScriptMode;
+        }
+
+        return _handwritingRecognizer.Recognize(strokes, _dictionary, _scriptConverter, scriptMode, maxResults: 12);
+    }
+
     private bool OnKeyIntercepted(ImeKeyEvent keyEvent)
     {
         if (_disposed || _inputSession is null)
         {
             return false;
+        }
+
+        if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed && keyEvent.Key == ImeKey.H)
+        {
+            _dispatcher.BeginInvoke(ToggleHandwritingWindow);
+            return true;
         }
 
         InputResult result;
@@ -539,6 +610,7 @@ public sealed class ImeCoordinator : IDisposable
         }
 
         ThemeManager.ApplySkin(settingsSnapshot.SkinId);
+        _handwritingWindow?.SyncPenColor();
 
         _trayIcon?.UpdateState(
             lang,
@@ -583,6 +655,7 @@ public sealed class ImeCoordinator : IDisposable
         if (skinChanged)
         {
             ThemeManager.ApplySkin(settingsSnapshot.SkinId);
+        _handwritingWindow?.SyncPenColor();
         }
 
         if (startupChanged)
@@ -751,9 +824,11 @@ public sealed class ImeCoordinator : IDisposable
         }
     }
 
-    private static string? ResolveDictionaryPath()
+    private static string? ResolveDictionaryPath() => ResolveDataFilePath("pinyin_dict.db");
+
+    private static string? ResolveDataFilePath(string fileName)
     {
-        var localPath = Path.Combine(AppContext.BaseDirectory, "data", "pinyin_dict.db");
+        var localPath = Path.Combine(AppContext.BaseDirectory, "data", fileName);
         if (File.Exists(localPath))
         {
             return localPath;
@@ -762,7 +837,7 @@ public sealed class ImeCoordinator : IDisposable
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         for (var i = 0; i < 6 && dir is not null; i++)
         {
-            var candidate = Path.Combine(dir.FullName, "data", "pinyin_dict.db");
+            var candidate = Path.Combine(dir.FullName, "data", fileName);
             if (File.Exists(candidate))
             {
                 return candidate;
@@ -804,6 +879,12 @@ public sealed class ImeCoordinator : IDisposable
             _settingsWindow.AllowClose = true;
             _settingsWindow.Close();
             _settingsWindow = null;
+        }
+
+        if (_handwritingWindow is not null)
+        {
+            _handwritingWindow.Close();
+            _handwritingWindow = null;
         }
 
         if (_candidateWindow is not null)

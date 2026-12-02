@@ -36,6 +36,7 @@ public sealed class SettingsViewModel : ObservableObject
 
         SelectTabCommand = new RelayCommand<object>(SelectTab);
         SelectSkinCommand = new RelayCommand<string>(SelectSkin);
+        OpenHandwritingCommand = new RelayCommand(() => OpenHandwritingRequested?.Invoke());
         RestartAsAdminCommand = new RelayCommand(() => RestartAsAdminRequested?.Invoke(), () => !IsRunningAsAdmin);
         ResetAnchorCommand = new RelayCommand(() => ResetAnchorRequested?.Invoke());
         ToggleLanguageCommand = new RelayCommand(() => ToggleLanguageRequested?.Invoke());
@@ -46,6 +47,7 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public event Action<UserSettings>? SettingsChanged;
+    public event Action? OpenHandwritingRequested;
     public event Action? RestartAsAdminRequested;
     public event Action? ResetAnchorRequested;
     public event Action? ToggleLanguageRequested;
@@ -60,6 +62,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     public RelayCommand<object> SelectTabCommand { get; }
     public RelayCommand<string> SelectSkinCommand { get; }
+    public RelayCommand OpenHandwritingCommand { get; }
     public RelayCommand RestartAsAdminCommand { get; }
     public RelayCommand ResetAnchorCommand { get; }
     public RelayCommand ToggleLanguageCommand { get; }
@@ -368,6 +371,41 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public int SchemeIndex
+    {
+        get => (int)_settings.Scheme;
+        set
+        {
+            var scheme = Enum.IsDefined(typeof(PinyinScheme), value)
+                ? (PinyinScheme)value
+                : PinyinScheme.Quanpin;
+            if (_settings.Scheme != scheme)
+            {
+                _settings.Scheme = scheme;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool FuzzyEnabled
+    {
+        get => _settings.Fuzzy.Enabled;
+        set { if (_settings.Fuzzy.Enabled != value) { _settings.Fuzzy.Enabled = value; OnPropertyChanged(); NotifySettingsUpdated(); } }
+    }
+
+    public bool FuzzyZhZ { get => _settings.Fuzzy.ZhZ; set { if (_settings.Fuzzy.ZhZ != value) { _settings.Fuzzy.ZhZ = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyChC { get => _settings.Fuzzy.ChC; set { if (_settings.Fuzzy.ChC != value) { _settings.Fuzzy.ChC = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyShS { get => _settings.Fuzzy.ShS; set { if (_settings.Fuzzy.ShS != value) { _settings.Fuzzy.ShS = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyNL { get => _settings.Fuzzy.NL; set { if (_settings.Fuzzy.NL != value) { _settings.Fuzzy.NL = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyFH { get => _settings.Fuzzy.FH; set { if (_settings.Fuzzy.FH != value) { _settings.Fuzzy.FH = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyRL { get => _settings.Fuzzy.RL; set { if (_settings.Fuzzy.RL != value) { _settings.Fuzzy.RL = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyAnAng { get => _settings.Fuzzy.AnAng; set { if (_settings.Fuzzy.AnAng != value) { _settings.Fuzzy.AnAng = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyEnEng { get => _settings.Fuzzy.EnEng; set { if (_settings.Fuzzy.EnEng != value) { _settings.Fuzzy.EnEng = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyInIng { get => _settings.Fuzzy.InIng; set { if (_settings.Fuzzy.InIng != value) { _settings.Fuzzy.InIng = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyIanIang { get => _settings.Fuzzy.IanIang; set { if (_settings.Fuzzy.IanIang != value) { _settings.Fuzzy.IanIang = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+    public bool FuzzyUanUang { get => _settings.Fuzzy.UanUang; set { if (_settings.Fuzzy.UanUang != value) { _settings.Fuzzy.UanUang = value; OnPropertyChanged(); NotifySettingsUpdated(); } } }
+
     public string SandboxText
     {
         get => _sandboxText;
@@ -407,6 +445,19 @@ public sealed class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(PopupOpacityPercent));
             OnPropertyChanged(nameof(PopupCornerRadius));
             OnPropertyChanged(nameof(ActiveSkinDisplayName));
+            OnPropertyChanged(nameof(SchemeIndex));
+            OnPropertyChanged(nameof(FuzzyEnabled));
+            OnPropertyChanged(nameof(FuzzyZhZ));
+            OnPropertyChanged(nameof(FuzzyChC));
+            OnPropertyChanged(nameof(FuzzyShS));
+            OnPropertyChanged(nameof(FuzzyNL));
+            OnPropertyChanged(nameof(FuzzyFH));
+            OnPropertyChanged(nameof(FuzzyRL));
+            OnPropertyChanged(nameof(FuzzyAnAng));
+            OnPropertyChanged(nameof(FuzzyEnEng));
+            OnPropertyChanged(nameof(FuzzyInIng));
+            OnPropertyChanged(nameof(FuzzyIanIang));
+            OnPropertyChanged(nameof(FuzzyUanUang));
 
             PreviewCandidate.UpdateSamplePreview(_settings);
         }

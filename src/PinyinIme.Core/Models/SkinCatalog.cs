@@ -363,3 +363,4 @@ public static class SkinCatalog
         return SkinsById.TryGetValue(skinId.Trim(), out var found) ? found : null;
     }
 }
+

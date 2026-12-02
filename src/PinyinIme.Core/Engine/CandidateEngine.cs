@@ -101,7 +101,9 @@ public sealed class CandidateEngine
         var currentUtc = nowUtc ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var enableLearning = settings.EnableLearning;
         var compactRaw = NormalizeCompactKey(rawPinyin);
-        var paths = _segmenter.Segment(rawPinyin, maxPaths: DefaultMaxPaths);
+        var paths = settings.Scheme == PinyinScheme.Quanpin
+            ? _segmenter.Segment(rawPinyin, maxPaths: DefaultMaxPaths)
+            : ShuangpinDecoder.Decode(rawPinyin, settings.Scheme, maxPaths: DefaultMaxPaths);
 
         var freqCache = enableLearning
             ? new Dictionary<string, IReadOnlyDictionary<string, UserFreqEntry>>(StringComparer.Ordinal)
@@ -161,6 +163,30 @@ public sealed class CandidateEngine
                     if (enableLearning)
                     {
                         AddLearnedPhrases(fullPinyin, n, matchKind, ExactFullBonus, path, pathIndex, isFullInput: true, currentUtc, freqCache, fullByText);
+                    }
+
+                    if (settings.Fuzzy is not null && settings.Fuzzy.HasAnyPairEnabled)
+                    {
+                        const double fuzzyPenalty = 0.6;
+                        var syllableTexts = new string[n];
+                        for (var si = 0; si < n; si++)
+                        {
+                            syllableTexts[si] = PinyinTable.NormalizeSyllable(tokens[si].Text);
+                        }
+
+                        var fuzzyPhrases = FuzzyPinyinExpander.ExpandPhrase(syllableTexts, settings.Fuzzy);
+                        for (var f = 1; f < fuzzyPhrases.Count; f++)
+                        {
+                            var fuzzyPinyin = fuzzyPhrases[f];
+                            var fuzzyEntries = _dictionary.QueryByPinyin(fuzzyPinyin, limit: 25);
+                            AddDictEntries(fuzzyEntries, n, matchKind, ExactFullBonus - fuzzyPenalty, path, pathIndex, isFullInput: true, enableLearning, currentUtc, freqCache, fullByText);
+
+                            if (n == 1)
+                            {
+                                var fuzzyChars = _dictionary.GetCharReadings(fuzzyPinyin, limit: 25);
+                                AddCharReadings(fuzzyChars, consumedSyllables: 1, ExactFullBonus - fuzzyPenalty, path, pathIndex, isFullInput: true, enableLearning, currentUtc, freqCache, fullByText);
+                            }
+                        }
                     }
                 }
                 else

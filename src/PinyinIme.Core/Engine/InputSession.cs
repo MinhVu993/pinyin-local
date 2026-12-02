@@ -467,6 +467,18 @@ public sealed class InputSession
             return BuildComposingResult(handled: true, stateFlagsChanged: false);
         }
 
+        // 2b. Semicolon final ('ing') in Microsoft Shuangpin
+        if (resolvedChar == ';' && !keyEvent.ShiftPressed && ShuangpinDecoder.AllowsSemicolonKey(_settings.Scheme))
+        {
+            if (_rawPinyin.Length < SyllableSegmenter.MaxInputLength)
+            {
+                _rawPinyin += ';';
+                RecomputeCandidates(resetNavigation: true);
+            }
+
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
         // 3. Space selects highlighted candidate (or commits raw Latin if zero candidates exist)
         if (keyEvent.Key == ImeKey.Space)
         {

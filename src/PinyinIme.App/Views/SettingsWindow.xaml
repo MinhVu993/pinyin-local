@@ -421,6 +421,86 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Shuangpin, Fuzzy Pinyin & Handwriting Card -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Nâng cao: Song bính, Âm mơ hồ &amp; Viết tay" Style="{StaticResource ImeSectionTitleStyle}" Margin="0,0,0,10" />
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="220" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Kiểu gõ Pinyin (Quanpin / Shuangpin)" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Hỗ trợ Toàn bính, Tiểu Hạc (Xiaohe), Microsoft và Tự Nhiên Mã."
+                                               Style="{StaticResource ImeMutedTextStyle}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1"
+                                          SelectedIndex="{Binding SchemeIndex}"
+                                          Style="{StaticResource ImeComboBoxStyle}"
+                                          VerticalAlignment="Center">
+                                    <ComboBoxItem Content="Toàn bính (Quanpin — mặc định)" />
+                                    <ComboBoxItem Content="Tiểu Hạc Song bính (Xiaohe)" />
+                                    <ComboBoxItem Content="Microsoft Song bính (微软双拼)" />
+                                    <ComboBoxItem Content="Tự Nhiên Mã (Ziranma)" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,12,0,12">
+                                <StackPanel>
+                                    <CheckBox Content="Bật tự động sửa lỗi âm mơ hồ (Fuzzy Pinyin — 模糊音)"
+                                              IsChecked="{Binding FuzzyEnabled}"
+                                              Style="{StaticResource ImeCheckBoxStyle}"
+                                              Margin="0,0,0,8" />
+                                    <WrapPanel Orientation="Horizontal" IsEnabled="{Binding FuzzyEnabled}" Margin="20,0,0,0">
+                                        <CheckBox Content="zh ↔ z" IsChecked="{Binding FuzzyZhZ}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="ch ↔ c" IsChecked="{Binding FuzzyChC}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="sh ↔ s" IsChecked="{Binding FuzzyShS}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="n ↔ l" IsChecked="{Binding FuzzyNL}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="f ↔ h" IsChecked="{Binding FuzzyFH}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="r ↔ l" IsChecked="{Binding FuzzyRL}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="an ↔ ang" IsChecked="{Binding FuzzyAnAng}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="en ↔ eng" IsChecked="{Binding FuzzyEnEng}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="in ↔ ing" IsChecked="{Binding FuzzyInIng}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="ian ↔ iang" IsChecked="{Binding FuzzyIanIang}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,14,6" />
+                                        <CheckBox Content="uan ↔ uang" IsChecked="{Binding FuzzyUanUang}" Style="{StaticResource ImeCheckBoxStyle}" Margin="0,0,0,6" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border BorderBrush="{DynamicResource ImeDividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,12,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Bảng viết tay chữ Hán 100% Offline"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeTextBrush}" />
+                                        <TextBlock Text="Vẽ nét chữ Hán bằng chuột hoặc bút (~9.574 chữ), kèm Pinyin, Hán-Việt và nghĩa Việt."
+                                                   Style="{StaticResource ImeMutedTextStyle}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="✍ Mở viết tay (Ctrl+Shift+H)"
+                                            Command="{Binding OpenHandwritingCommand}"
+                                            Style="{StaticResource ImePrimaryButtonStyle}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                     <!-- System & Privileges Card -->
                     <Border Style="{StaticResource ImeCardBorderStyle}">
                         <StackPanel>

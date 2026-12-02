@@ -137,3 +137,4 @@ public sealed class SkinCatalogAndSettingsTests : IDisposable
         Assert.Equal(18, reloaded.PopupCornerRadius);
     }
 }
+

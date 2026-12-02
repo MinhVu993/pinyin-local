@@ -25,6 +25,14 @@ public enum ThemePreference
     Dark
 }
 
+public enum PinyinScheme
+{
+    Quanpin,
+    Xiaohe,
+    Microsoft,
+    Ziranma
+}
+
 public enum MatchKind
 {
     CustomWord,
