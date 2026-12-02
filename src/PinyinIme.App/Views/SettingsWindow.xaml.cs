@@ -44,4 +44,26 @@ public partial class SettingsWindow : Window
         SnippetContentBox.CaretIndex = start + token.Length;
         SnippetContentBox.Focus();
     }
+
+    private void OnManageCategoriesClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Snippets is null)
+        {
+            return;
+        }
+
+        var dialog = new CategoryManagerWindow(ViewModel.Snippets.SnippetStore)
+        {
+            Owner = this
+        };
+        dialog.CategoriesChanged += ViewModel.Snippets.NotifyExternalCategoriesChanged;
+        try
+        {
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            dialog.CategoriesChanged -= ViewModel.Snippets.NotifyExternalCategoriesChanged;
+        }
+    }
 }

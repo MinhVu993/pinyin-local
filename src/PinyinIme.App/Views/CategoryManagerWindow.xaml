@@ -1,0 +1,291 @@
+<Window x:Class="PinyinIme.App.Views.CategoryManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource Str_CatMgr_Title}"
+        Icon="pack://application:,,,/logo.ico"
+        Width="440"
+        Height="460"
+        MinWidth="380"
+        MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource ImeWindowBgBrush}"
+        Foreground="{DynamicResource ImeTextBrush}"
+        FontFamily="{StaticResource ImeUiFont}"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="CategoryTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource ImeSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ImeBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="9,6" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18,16,18,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="{DynamicResource Str_CatMgr_Title}"
+                       Style="{StaticResource ImeHeadingTextStyle}"
+                       FontSize="16.5" />
+            <TextBlock Text="{DynamicResource Str_CatMgr_Subtitle}"
+                       Style="{StaticResource ImeSubTextStyle}"
+                       TextWrapping="Wrap"
+                       Margin="0,3,0,0" />
+        </StackPanel>
+
+        <!-- Add Category Row -->
+        <Grid Grid.Row="1" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <TextBox x:Name="NewCategoryBox"
+                         Style="{StaticResource CategoryTextBoxStyle}"
+                         MaxLength="32"
+                         KeyDown="OnNewCategoryBoxKeyDown" />
+                <TextBlock Text="{DynamicResource Str_CatMgr_NewPlaceholder}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource ImeMutedBrush}"
+                           VerticalAlignment="Center"
+                           Margin="11,0,10,0"
+                           TextTrimming="CharacterEllipsis"
+                           IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=NewCategoryBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+
+            <Button Grid.Column="2"
+                    Content="{DynamicResource Str_CatMgr_AddBtn}"
+                    Style="{StaticResource ImePrimaryButtonStyle}"
+                    Height="34"
+                    Padding="16,0"
+                    Click="OnAddCategoryClick" />
+        </Grid>
+
+        <!-- Category List -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource ImeSurfaceBrush}"
+                BorderBrush="{DynamicResource ImeBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="4"
+                Margin="0,0,0,10">
+            <ListBox x:Name="CategoryListBox"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     SelectionChanged="OnCategorySelectionChanged">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0,1" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="RowBorder"
+                                            CornerRadius="7"
+                                            Padding="8,7,10,7"
+                                            Background="Transparent"
+                                            SnapsToDevicePixels="True">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="SelectionIndicator"
+                                                    Grid.Column="0"
+                                                    Width="3"
+                                                    CornerRadius="1.5"
+                                                    Margin="0,1,8,1"
+                                                    Background="{DynamicResource ImeAccentBrush}"
+                                                    Visibility="Hidden" />
+                                            <ContentPresenter Grid.Column="1" />
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                            <Setter TargetName="SelectionIndicator" Property="Visibility" Value="Visible" />
+                                        </Trigger>
+                                        <MultiTrigger>
+                                            <MultiTrigger.Conditions>
+                                                <Condition Property="IsSelected" Value="False" />
+                                                <Condition Property="IsMouseOver" Value="True" />
+                                            </MultiTrigger.Conditions>
+                                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                        </MultiTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}"
+                                           FontFamily="{StaticResource ImeUiFont}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ImeTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <Border Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                                        Visibility="{Binding IsDefault, Converter={StaticResource BoolToVisibility}}"
+                                        Margin="8,0,0,0">
+                                    <TextBlock Text="{DynamicResource Str_CatMgr_DefaultBadge}"
+                                               Style="{StaticResource ImeAccentBadgeTextStyle}"
+                                               FontSize="10.5" />
+                                </Border>
+                            </StackPanel>
+
+                            <Border Grid.Column="1"
+                                    Style="{StaticResource ImeBadgeBorderStyle}"
+                                    Margin="8,0,0,0">
+                                <TextBlock Text="{Binding CountText}"
+                                           Style="{StaticResource ImeBadgeTextStyle}"
+                                           FontSize="11" />
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Selected Category Actions Card -->
+        <Border Grid.Row="3"
+                Style="{StaticResource ImeCardBorderStyle}"
+                Padding="12"
+                Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Str_CatMgr_RenameLabel}"
+                           Style="{StaticResource ImeSubTextStyle}"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,6" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="RenameBox"
+                             Grid.Column="0"
+                             Style="{StaticResource CategoryTextBoxStyle}"
+                             MaxLength="32"
+                             KeyDown="OnRenameBoxKeyDown" />
+
+                    <Button x:Name="RenameButton"
+                            Grid.Column="2"
+                            Content="{DynamicResource Str_CatMgr_RenameBtn}"
+                            Style="{StaticResource ImeSecondaryButtonStyle}"
+                            Height="34"
+                            Padding="12,0"
+                            Click="OnRenameCategoryClick" />
+
+                    <Button x:Name="DeleteButton"
+                            Grid.Column="4"
+                            Content="{DynamicResource Str_CatMgr_DeleteBtn}"
+                            Style="{StaticResource ImeSecondaryButtonStyle}"
+                            Height="34"
+                            Padding="12,0"
+                            Click="OnDeleteCategoryClick" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Footer: Status Line + Close Button -->
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock x:Name="StatusTextBlock"
+                       Grid.Column="0"
+                       Style="{StaticResource ImeSubTextStyle}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+
+            <Button Grid.Column="2"
+                    Content="{DynamicResource Str_CatMgr_CloseBtn}"
+                    Style="{StaticResource ImeSecondaryButtonStyle}"
+                    Height="32"
+                    Padding="18,0"
+                    Click="OnCloseClick" />
+        </Grid>
+    </Grid>
+</Window>

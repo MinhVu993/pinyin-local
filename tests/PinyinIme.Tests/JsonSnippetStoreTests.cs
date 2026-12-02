@@ -484,8 +484,158 @@ public sealed class JsonSnippetStoreTests : IDisposable
 
         var categories = store.GetCategories();
 
-        Assert.Equal(4, categories.Count);
-        Assert.Equal(new[] { "Cá nhân", "Công việc", "Giao tiếp", "Kinh doanh" }, categories.ToArray());
+        Assert.Equal(5, categories.Count);
+        Assert.Equal(new[] { "Chung", "Cá nhân", "Công việc", "Giao tiếp", "Kinh doanh" }, categories.ToArray());
+    }
+
+    // -------------------------------------------------------------------------
+    // Category Management (Add / Rename / Delete & Backward Compatibility)
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void AddCategory_PersistsEmptyCategoryAcrossReloadTrimsTruncatesAndRejectsInvalidOrDuplicate()
+    {
+        var path = CreateTempPath();
+        var store = new JsonSnippetStore(path);
+
+        var added = store.AddCategory("  Khách hàng VIP  ");
+        Assert.Equal("Khách hàng VIP", added);
+        Assert.Contains("Khách hàng VIP", store.GetCategories());
+
+        // Surrogate-safe truncation at MaxCategoryLength (32)
+        var surrogateInput = new string('A', 31) + "😀tail";
+        var truncated = store.AddCategory(surrogateInput);
+        Assert.Equal(31, truncated.Length);
+        Assert.False(char.IsHighSurrogate(truncated[^1]));
+
+        // Persists across reload even with zero snippets in those categories
+        var reloaded = new JsonSnippetStore(path);
+        Assert.Contains("Khách hàng VIP", reloaded.GetCategories());
+        Assert.Contains(truncated, reloaded.GetCategories());
+
+        // Empty / whitespace rejected
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory(""));
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory("   "));
+
+        // Reserved "All" labels rejected across all 3 languages
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory("Tất cả"));
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory("tất cả"));
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory("All"));
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory("all"));
+        Assert.Throws<ArgumentException>(() => reloaded.AddCategory("全部"));
+
+        // Case-insensitive duplicate rejected (including default category)
+        Assert.Throws<InvalidOperationException>(() => reloaded.AddCategory("khách hàng vip"));
+        Assert.Throws<InvalidOperationException>(() => reloaded.AddCategory("chung"));
+    }
+
+    [Fact]
+    public void RenameCategory_UpdatesCategoryAndSnippetsAcrossReloadSupportsCaseOnlyAndRejectsInvalid()
+    {
+        var path = CreateTempPath();
+        var store = new JsonSnippetStore(path);
+
+        // Starter store has 3 items in "Công việc"
+        var updatedCount = store.RenameCategory("Công việc", "Văn phòng");
+        Assert.Equal(3, updatedCount);
+        Assert.DoesNotContain("Công việc", store.GetCategories());
+        Assert.Contains("Văn phòng", store.GetCategories());
+        Assert.Equal(3, store.GetAll(category: "Văn phòng").Count);
+        Assert.Empty(store.GetAll(category: "Công việc"));
+
+        // Case-only rename of the same category is allowed
+        var caseRenamedCount = store.RenameCategory("văn phòng", "VĂN PHÒNG");
+        Assert.Equal(3, caseRenamedCount);
+        Assert.Contains("VĂN PHÒNG", store.GetCategories(), StringComparer.Ordinal);
+        Assert.All(store.GetAll(category: "VĂN PHÒNG"), item => Assert.Equal("VĂN PHÒNG", item.Category));
+
+        // Persists across reload
+        var reloaded = new JsonSnippetStore(path);
+        Assert.Contains("VĂN PHÒNG", reloaded.GetCategories(), StringComparer.Ordinal);
+        Assert.Equal(3, reloaded.GetAll(category: "VĂN PHÒNG").Count);
+
+        // Rejects renaming default category "Chung"
+        Assert.Throws<InvalidOperationException>(() => reloaded.RenameCategory("Chung", "Khác"));
+        Assert.Throws<InvalidOperationException>(() => reloaded.RenameCategory("chung", "Khác"));
+
+        // Rejects colliding with another existing category (including "Chung")
+        Assert.Throws<InvalidOperationException>(() => reloaded.RenameCategory("VĂN PHÒNG", "giao tiếp"));
+        Assert.Throws<InvalidOperationException>(() => reloaded.RenameCategory("VĂN PHÒNG", "chung"));
+
+        // Rejects missing category, empty, or reserved names
+        Assert.Throws<InvalidOperationException>(() => reloaded.RenameCategory("Không tồn tại", "Mới"));
+        Assert.Throws<ArgumentException>(() => reloaded.RenameCategory("VĂN PHÒNG", "   "));
+        Assert.Throws<ArgumentException>(() => reloaded.RenameCategory("VĂN PHÒNG", "All"));
+        Assert.Throws<ArgumentException>(() => reloaded.RenameCategory("VĂN PHÒNG", "全部"));
+    }
+
+    [Fact]
+    public void DeleteCategory_RemovesCategoryMovesSnippetsToDefaultAcrossReloadAndProtectsDefault()
+    {
+        var path = CreateTempPath();
+        var store = new JsonSnippetStore(path);
+
+        // Starter store has 2 items in "Giao tiếp"
+        var movedCount = store.DeleteCategory("Giao tiếp");
+        Assert.Equal(2, movedCount);
+        Assert.DoesNotContain("Giao tiếp", store.GetCategories());
+        Assert.Empty(store.GetAll(category: "Giao tiếp"));
+        Assert.Equal(SnippetEntry.DefaultCategory, store.GetByTrigger("hi")!.Category);
+        Assert.Equal(SnippetEntry.DefaultCategory, store.GetByTrigger("thx")!.Category);
+
+        // Deleting an empty category returns 0 and removes it
+        store.AddCategory("Tạm thời");
+        Assert.Equal(0, store.DeleteCategory("Tạm thời"));
+        Assert.DoesNotContain("Tạm thời", store.GetCategories());
+
+        // Persists across reload
+        var reloaded = new JsonSnippetStore(path);
+        Assert.DoesNotContain("Giao tiếp", reloaded.GetCategories());
+        Assert.DoesNotContain("Tạm thời", reloaded.GetCategories());
+        Assert.Equal(SnippetEntry.DefaultCategory, reloaded.GetByTrigger("hi")!.Category);
+        Assert.Equal(SnippetEntry.DefaultCategory, reloaded.GetByTrigger("thx")!.Category);
+
+        // Rejects deleting default category "Chung"
+        Assert.Throws<InvalidOperationException>(() => reloaded.DeleteCategory("Chung"));
+        Assert.Throws<InvalidOperationException>(() => reloaded.DeleteCategory("chung"));
+
+        // Rejects empty / missing category
+        Assert.Throws<ArgumentException>(() => reloaded.DeleteCategory("  "));
+        Assert.Throws<InvalidOperationException>(() => reloaded.DeleteCategory("Không tồn tại"));
+    }
+
+    [Fact]
+    public void BackwardCompatibility_LegacyJsonWithoutCategoriesArray_PopulatesCategoriesFromItemsPlusDefault()
+    {
+        var path = CreateTempPath();
+        var legacyJson = """
+            {
+              "version": 1,
+              "seeded": true,
+              "items": [
+                {
+                  "id": "11111111111111111111111111111111",
+                  "trigger": "old1",
+                  "title": "Legacy Item",
+                  "content": "Hello",
+                  "category": "Di sản",
+                  "useCount": 2,
+                  "updatedUtc": 1700000000
+                }
+              ]
+            }
+            """;
+        File.WriteAllText(path, legacyJson, new UTF8Encoding(false));
+
+        var store = new JsonSnippetStore(path);
+
+        Assert.False(store.RecoveredFromCorruption);
+        Assert.Equal(new[] { "Chung", "Di sản" }, store.GetCategories().ToArray());
+
+        // ExportJson includes categories array
+        var exported = store.ExportJson();
+        Assert.Contains("\"categories\":", exported, StringComparison.Ordinal);
+        Assert.Contains("\"Di sản\"", exported, StringComparison.Ordinal);
     }
 
     [Fact]

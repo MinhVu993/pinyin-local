@@ -323,5 +323,29 @@
     <sys:String x:Key="Str_Balloon_AnchorResetTitle">Anchor Position Reset</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetBody">The candidate window will automatically follow your text caret.</sys:String>
 
+    <!-- Snippet Category Manager -->
+    <sys:String x:Key="Str_Snippets_ManageCategoriesTooltip">Manage categories (Add / Rename / Delete)</sys:String>
+    <sys:String x:Key="Str_CatMgr_Title">Manage Snippet Categories</sys:String>
+    <sys:String x:Key="Str_CatMgr_Subtitle">Add, rename, or delete categories. Deleting a category moves its snippets to Chung.</sys:String>
+    <sys:String x:Key="Str_CatMgr_NewPlaceholder">Enter new category name...</sys:String>
+    <sys:String x:Key="Str_CatMgr_AddBtn">Add</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenameLabel">Rename selected category</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenameBtn">Rename</sys:String>
+    <sys:String x:Key="Str_CatMgr_DeleteBtn">Delete</sys:String>
+    <sys:String x:Key="Str_CatMgr_CloseBtn">Close</sys:String>
+    <sys:String x:Key="Str_CatMgr_DefaultBadge">Default</sys:String>
+    <sys:String x:Key="Str_CatMgr_ItemCountFormat">{0} snippets</sys:String>
+    <sys:String x:Key="Str_CatMgr_AddedFormat">Added category "{0}".</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenamedFormat">Renamed to "{0}" ({1} snippets updated).</sys:String>
+    <sys:String x:Key="Str_CatMgr_DeletedFormat">Deleted category "{0}" ({1} snippets moved to Chung).</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteTitle">Delete Category</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteWithItems">Delete category "{0}"?&#10;{1} snippets in this category will be moved to "Chung".</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteEmpty">Delete empty category "{0}"?</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrEmpty">Please enter a category name.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrReserved">This category name is reserved.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrDuplicate">Category "{0}" already exists.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrDefaultProtected">The default category "Chung" cannot be renamed or deleted.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrGenericFormat">Operation failed: {0}</sys:String>
+
 </ResourceDictionary>
 

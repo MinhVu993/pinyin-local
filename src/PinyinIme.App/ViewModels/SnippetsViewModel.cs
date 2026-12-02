@@ -29,14 +29,6 @@ public sealed class SnippetsViewModel : ObservableObject
             || string.Equals(trimmed, "全部", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static readonly string[] DefaultEditableCategories =
-    [
-        SnippetEntry.DefaultCategory,
-        "Giao tiếp",
-        "Công việc",
-        "Kinh doanh"
-    ];
-
     private readonly ISnippetStore _snippetStore;
     private readonly IScriptConverter _scriptConverter;
     private readonly Func<ChineseScriptMode> _getScriptMode;
@@ -208,7 +200,41 @@ public sealed class SnippetsViewModel : ObservableObject
 
     public string SnippetCountText => LocalizationManager.Format("Str_Snippets_CountFormat", Snippets.Count);
 
+    internal ISnippetStore SnippetStore => _snippetStore;
+
     public string JsonFilePath => _snippetStore.FilePath;
+
+    public void NotifyExternalCategoriesChanged()
+    {
+        ReloadSnippetsCore(targetSelectId: _selectedSnippet?.Entry.Id, preserveFormEdits: true);
+
+        var currentEditCat = (_editCategory ?? string.Empty).Trim();
+        string? matched = null;
+        for (var i = 0; i < EditableCategories.Count; i++)
+        {
+            if (string.Equals(EditableCategories[i], currentEditCat, StringComparison.OrdinalIgnoreCase))
+            {
+                matched = EditableCategories[i];
+                break;
+            }
+        }
+
+        if (matched is not null)
+        {
+            if (!string.Equals(_editCategory, matched, StringComparison.Ordinal))
+            {
+                EditCategory = matched;
+            }
+        }
+        else
+        {
+            EditCategory = _selectedSnippet is not null
+                ? _selectedSnippet.Entry.Category
+                : SnippetEntry.DefaultCategory;
+        }
+
+        SnippetsChanged?.Invoke();
+    }
 
     public void RefreshLocalization()
     {
@@ -372,17 +398,8 @@ public sealed class SnippetsViewModel : ObservableObject
             filterChanged = true;
         }
 
-        var nextEditable = new List<string>(DefaultEditableCategories.Length + storeCategories.Count);
+        var nextEditable = new List<string>(storeCategories.Count + 1);
         var seenEditable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        for (var i = 0; i < DefaultEditableCategories.Length; i++)
-        {
-            var cat = DefaultEditableCategories[i];
-            if (seenEditable.Add(cat))
-            {
-                nextEditable.Add(cat);
-            }
-        }
 
         for (var i = 0; i < storeCategories.Count; i++)
         {
@@ -393,6 +410,11 @@ public sealed class SnippetsViewModel : ObservableObject
             {
                 nextEditable.Add(cat);
             }
+        }
+
+        if (seenEditable.Add(SnippetEntry.DefaultCategory))
+        {
+            nextEditable.Insert(0, SnippetEntry.DefaultCategory);
         }
 
         var editableChanged = SyncCollectionIfDifferent(EditableCategories, nextEditable);

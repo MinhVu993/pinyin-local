@@ -1822,11 +1822,28 @@
 
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Text="{DynamicResource Str_Snippets_LabelCategory}" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
-                                            <ComboBox IsEditable="True"
-                                                      ItemsSource="{Binding EditableCategories}"
-                                                      Text="{Binding EditCategory, UpdateSourceTrigger=PropertyChanged}"
-                                                      Style="{StaticResource ImeEditableComboBoxStyle}"
-                                                      ToolTip="{DynamicResource Str_Snippets_CategoryTooltip}" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="6" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <ComboBox Grid.Column="0"
+                                                          IsEditable="True"
+                                                          ItemsSource="{Binding EditableCategories}"
+                                                          Text="{Binding EditCategory, UpdateSourceTrigger=PropertyChanged}"
+                                                          Style="{StaticResource ImeEditableComboBoxStyle}"
+                                                          ToolTip="{DynamicResource Str_Snippets_CategoryTooltip}" />
+                                                <Button Grid.Column="2"
+                                                        Content="⚙"
+                                                        Style="{StaticResource ImeSecondaryButtonStyle}"
+                                                        Width="34"
+                                                        Height="34"
+                                                        Padding="0"
+                                                        FontSize="14"
+                                                        ToolTip="{DynamicResource Str_Snippets_ManageCategoriesTooltip}"
+                                                        Click="OnManageCategoriesClick" />
+                                            </Grid>
                                         </StackPanel>
                                     </Grid>
 

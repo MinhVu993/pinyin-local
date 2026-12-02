@@ -323,5 +323,29 @@
     <sys:String x:Key="Str_Balloon_AnchorResetTitle">Đã đặt lại vị trí neo</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetBody">Khung gợi ý sẽ tự động bám theo vị trí con trỏ văn bản.</sys:String>
 
+    <!-- Snippet Category Manager -->
+    <sys:String x:Key="Str_Snippets_ManageCategoriesTooltip">Quản lý danh sách nhóm (Thêm / Đổi tên / Xóa)</sys:String>
+    <sys:String x:Key="Str_CatMgr_Title">Quản lý nhóm đoạn mẫu</sys:String>
+    <sys:String x:Key="Str_CatMgr_Subtitle">Thêm nhóm mới, đổi tên hoặc xóa nhóm. Khi xóa nhóm, các đoạn mẫu bên trong sẽ chuyển về nhóm Chung.</sys:String>
+    <sys:String x:Key="Str_CatMgr_NewPlaceholder">Nhập tên nhóm mới...</sys:String>
+    <sys:String x:Key="Str_CatMgr_AddBtn">Thêm</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenameLabel">Đổi tên nhóm đang chọn</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenameBtn">Đổi tên</sys:String>
+    <sys:String x:Key="Str_CatMgr_DeleteBtn">Xóa nhóm</sys:String>
+    <sys:String x:Key="Str_CatMgr_CloseBtn">Đóng</sys:String>
+    <sys:String x:Key="Str_CatMgr_DefaultBadge">Mặc định</sys:String>
+    <sys:String x:Key="Str_CatMgr_ItemCountFormat">{0} mẫu</sys:String>
+    <sys:String x:Key="Str_CatMgr_AddedFormat">Đã thêm nhóm "{0}".</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenamedFormat">Đã đổi tên thành "{0}" (cập nhật {1} mẫu).</sys:String>
+    <sys:String x:Key="Str_CatMgr_DeletedFormat">Đã xóa nhóm "{0}" (chuyển {1} mẫu về Chung).</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteTitle">Xóa nhóm đoạn mẫu</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteWithItems">Bạn có chắc muốn xóa nhóm "{0}"?&#10;{1} đoạn mẫu trong nhóm này sẽ được chuyển về nhóm "Chung".</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteEmpty">Bạn có chắc muốn xóa nhóm trống "{0}"?</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrEmpty">Vui lòng nhập tên nhóm.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrReserved">Không thể dùng tên nhóm dành riêng này.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrDuplicate">Nhóm "{0}" đã tồn tại.</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrDefaultProtected">Không thể đổi tên hoặc xóa nhóm mặc định "Chung".</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrGenericFormat">Không thể thực hiện: {0}</sys:String>
+
 </ResourceDictionary>
 

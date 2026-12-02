@@ -15,7 +15,7 @@ namespace PinyinIme.Core.Storage;
 public sealed class JsonSnippetStore : ISnippetStore
 {
     private const int CurrentEnvelopeVersion = 1;
-    private const string AllCategoryLabel = "Tất cả";
+    private static readonly string[] ReservedAllCategoryLabels = ["Tất cả", "All", "全部"];
 
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -29,6 +29,7 @@ public sealed class JsonSnippetStore : ISnippetStore
 
     private readonly object _writeLock = new();
     private volatile SnippetEntry[] _snapshot;
+    private volatile string[] _categoriesSnapshot;
 
     public static string DefaultFilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -46,21 +47,22 @@ public sealed class JsonSnippetStore : ISnippetStore
 
         if (!File.Exists(FilePath))
         {
-            _snapshot = SeedStarterSnippetsNoLock();
+            (_snapshot, _categoriesSnapshot) = SeedStarterSnippetsNoLock();
             return;
         }
 
         try
         {
-            var (items, seededFlag) = LoadExistingFile(FilePath);
+            var (items, declaredCategories, seededFlag) = LoadExistingFile(FilePath);
             if (!seededFlag && items.Length == 0)
             {
-                _snapshot = SeedStarterSnippetsNoLock();
+                (_snapshot, _categoriesSnapshot) = SeedStarterSnippetsNoLock();
             }
             else
             {
                 Array.Sort(items, CompareDefaultOrder);
                 _snapshot = items;
+                _categoriesSnapshot = NormalizeAndSortCategories(declaredCategories, items);
             }
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
@@ -71,7 +73,7 @@ public sealed class JsonSnippetStore : ISnippetStore
                 File.Move(FilePath, backupPath);
             }
 
-            _snapshot = SeedStarterSnippetsNoLock();
+            (_snapshot, _categoriesSnapshot) = SeedStarterSnippetsNoLock();
             RecoveredFromCorruption = true;
             BackupFilePath = backupPath;
         }
@@ -119,7 +121,7 @@ public sealed class JsonSnippetStore : ISnippetStore
         var snapshot = _snapshot;
         var cleanCategory = category?.Trim();
         var filterCategory = !string.IsNullOrEmpty(cleanCategory)
-            && !string.Equals(cleanCategory, AllCategoryLabel, StringComparison.OrdinalIgnoreCase);
+            && !IsReservedAllCategory(cleanCategory);
 
         var term = search?.Trim();
         var filterSearch = !string.IsNullOrEmpty(term);
@@ -219,25 +221,135 @@ public sealed class JsonSnippetStore : ISnippetStore
     /// <inheritdoc />
     public IReadOnlyList<string> GetCategories()
     {
-        var snapshot = _snapshot;
-        if (snapshot.Length == 0)
-        {
-            return Array.Empty<string>();
-        }
+        return Array.AsReadOnly(_categoriesSnapshot);
+    }
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var list = new List<string>();
-        for (var i = 0; i < snapshot.Length; i++)
+    /// <inheritdoc />
+    public string AddCategory(string name)
+    {
+        var normalized = ValidateAndNormalizeExplicitCategory(name, nameof(name));
+
+        lock (_writeLock)
         {
-            var cat = snapshot[i].Category;
-            if (!string.IsNullOrWhiteSpace(cat) && seen.Add(cat))
+            var currentCategories = _categoriesSnapshot;
+            if (FindCategoryIndex(currentCategories, normalized) >= 0)
             {
-                list.Add(cat);
+                throw new InvalidOperationException($"Category '{normalized}' already exists.");
             }
+
+            var nextCategories = NormalizeAndSortCategories(currentCategories.Append(normalized), _snapshot);
+            WriteSnapshotAtomicNoLock(_snapshot, nextCategories);
+            _categoriesSnapshot = nextCategories;
+            return normalized;
+        }
+    }
+
+    /// <inheritdoc />
+    public int RenameCategory(string oldName, string newName)
+    {
+        var oldNormalized = ValidateAndNormalizeExplicitCategory(oldName, nameof(oldName));
+        var newNormalized = ValidateAndNormalizeExplicitCategory(newName, nameof(newName));
+
+        if (string.Equals(oldNormalized, SnippetEntry.DefaultCategory, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Default category '{SnippetEntry.DefaultCategory}' cannot be renamed.");
         }
 
-        list.Sort(StringComparer.OrdinalIgnoreCase);
-        return list;
+        lock (_writeLock)
+        {
+            var currentCategories = _categoriesSnapshot;
+            var oldIndex = FindCategoryIndex(currentCategories, oldNormalized);
+            if (oldIndex < 0)
+            {
+                throw new InvalidOperationException($"Category '{oldNormalized}' does not exist.");
+            }
+
+            var existingNewIndex = FindCategoryIndex(currentCategories, newNormalized);
+            if (existingNewIndex >= 0 && existingNewIndex != oldIndex)
+            {
+                throw new InvalidOperationException($"Category '{newNormalized}' already exists.");
+            }
+
+            var updatedCategoriesList = new string[currentCategories.Length];
+            Array.Copy(currentCategories, updatedCategoriesList, currentCategories.Length);
+            updatedCategoriesList[oldIndex] = newNormalized;
+
+            var currentItems = _snapshot;
+            var nextItems = new SnippetEntry[currentItems.Length];
+            var updatedCount = 0;
+            for (var i = 0; i < currentItems.Length; i++)
+            {
+                var item = currentItems[i];
+                if (string.Equals(item.Category, oldNormalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    nextItems[i] = item with { Category = newNormalized };
+                    updatedCount++;
+                }
+                else
+                {
+                    nextItems[i] = item;
+                }
+            }
+
+            var nextCategories = NormalizeAndSortCategories(updatedCategoriesList, nextItems);
+            WriteSnapshotAtomicNoLock(nextItems, nextCategories);
+            _snapshot = nextItems;
+            _categoriesSnapshot = nextCategories;
+            return updatedCount;
+        }
+    }
+
+    /// <inheritdoc />
+    public int DeleteCategory(string name)
+    {
+        var normalized = ValidateAndNormalizeExplicitCategory(name, nameof(name));
+
+        if (string.Equals(normalized, SnippetEntry.DefaultCategory, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Default category '{SnippetEntry.DefaultCategory}' cannot be deleted.");
+        }
+
+        lock (_writeLock)
+        {
+            var currentCategories = _categoriesSnapshot;
+            var index = FindCategoryIndex(currentCategories, normalized);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Category '{normalized}' does not exist.");
+            }
+
+            var remainingCategories = new List<string>(currentCategories.Length);
+            for (var i = 0; i < currentCategories.Length; i++)
+            {
+                if (i != index)
+                {
+                    remainingCategories.Add(currentCategories[i]);
+                }
+            }
+
+            var currentItems = _snapshot;
+            var nextItems = new SnippetEntry[currentItems.Length];
+            var movedCount = 0;
+            for (var i = 0; i < currentItems.Length; i++)
+            {
+                var item = currentItems[i];
+                if (string.Equals(item.Category, normalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    nextItems[i] = item with { Category = SnippetEntry.DefaultCategory };
+                    movedCount++;
+                }
+                else
+                {
+                    nextItems[i] = item;
+                }
+            }
+
+            var nextCategories = NormalizeAndSortCategories(remainingCategories, nextItems);
+            WriteSnapshotAtomicNoLock(nextItems, nextCategories);
+            _snapshot = nextItems;
+            _categoriesSnapshot = nextCategories;
+            return movedCount;
+        }
     }
 
     /// <inheritdoc />
@@ -359,8 +471,10 @@ public sealed class JsonSnippetStore : ISnippetStore
 
             var nextSnapshot = list.ToArray();
             Array.Sort(nextSnapshot, CompareDefaultOrder);
-            WriteSnapshotAtomicNoLock(nextSnapshot);
+            var nextCategories = NormalizeAndSortCategories(_categoriesSnapshot, nextSnapshot);
+            WriteSnapshotAtomicNoLock(nextSnapshot, nextCategories);
             _snapshot = nextSnapshot;
+            _categoriesSnapshot = nextCategories;
             return persisted;
         }
     }
@@ -394,7 +508,7 @@ public sealed class JsonSnippetStore : ISnippetStore
                 Array.Copy(current, index + 1, nextSnapshot, index, current.Length - index - 1);
             }
 
-            WriteSnapshotAtomicNoLock(nextSnapshot);
+            WriteSnapshotAtomicNoLock(nextSnapshot, _categoriesSnapshot);
             _snapshot = nextSnapshot;
             return true;
         }
@@ -430,7 +544,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             };
 
             Array.Sort(nextSnapshot, CompareDefaultOrder);
-            WriteSnapshotAtomicNoLock(nextSnapshot);
+            WriteSnapshotAtomicNoLock(nextSnapshot, _categoriesSnapshot);
             _snapshot = nextSnapshot;
         }
     }
@@ -452,6 +566,7 @@ public sealed class JsonSnippetStore : ISnippetStore
         using var doc = JsonDocument.Parse(content);
 
         JsonElement itemsElement;
+        List<string>? importedCategories = null;
         if (doc.RootElement.ValueKind == JsonValueKind.Array)
         {
             itemsElement = doc.RootElement;
@@ -461,6 +576,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             && prop.ValueKind == JsonValueKind.Array)
         {
             itemsElement = prop;
+            importedCategories = ParseCategoriesArray(doc.RootElement);
         }
         else
         {
@@ -482,13 +598,16 @@ public sealed class JsonSnippetStore : ISnippetStore
             return 0;
         }
 
-        return MergeCandidatesAtomic(candidates);
+        return MergeCandidatesAtomic(candidates, importedCategories);
     }
 
     /// <inheritdoc />
     public string ExportJson()
     {
-        return SerializeEnvelope(_snapshot);
+        lock (_writeLock)
+        {
+            return SerializeEnvelope(_snapshot, _categoriesSnapshot);
+        }
     }
 
     /// <inheritdoc />
@@ -549,15 +668,18 @@ public sealed class JsonSnippetStore : ISnippetStore
         return SnippetCsvCodec.Serialize(_snapshot);
     }
 
-    private SnippetEntry[] SeedStarterSnippetsNoLock()
+    private (SnippetEntry[] Items, string[] Categories) SeedStarterSnippetsNoLock()
     {
         var starter = CreateStarterSnippets(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         Array.Sort(starter, CompareDefaultOrder);
-        WriteSnapshotAtomicNoLock(starter);
-        return starter;
+        var categories = NormalizeAndSortCategories(null, starter);
+        WriteSnapshotAtomicNoLock(starter, categories);
+        return (starter, categories);
     }
 
-    private int MergeCandidatesAtomic(List<ImportedSnippetCandidate> candidates)
+    private int MergeCandidatesAtomic(
+        List<ImportedSnippetCandidate> candidates,
+        IReadOnlyList<string>? importedCategories = null)
     {
         lock (_writeLock)
         {
@@ -602,13 +724,18 @@ public sealed class JsonSnippetStore : ISnippetStore
 
             var nextSnapshot = list.ToArray();
             Array.Sort(nextSnapshot, CompareDefaultOrder);
-            WriteSnapshotAtomicNoLock(nextSnapshot);
+            IEnumerable<string?> mergedDeclared = importedCategories is { Count: > 0 }
+                ? _categoriesSnapshot.Concat(importedCategories)
+                : _categoriesSnapshot;
+            var nextCategories = NormalizeAndSortCategories(mergedDeclared, nextSnapshot);
+            WriteSnapshotAtomicNoLock(nextSnapshot, nextCategories);
             _snapshot = nextSnapshot;
+            _categoriesSnapshot = nextCategories;
             return candidates.Count;
         }
     }
 
-    private static (SnippetEntry[] Items, bool Seeded) LoadExistingFile(string path)
+    private static (SnippetEntry[] Items, List<string>? Categories, bool Seeded) LoadExistingFile(string path)
     {
         var rawText = StripBom(File.ReadAllText(path, Encoding.UTF8));
         using var doc = JsonDocument.Parse(rawText);
@@ -636,6 +763,8 @@ public sealed class JsonSnippetStore : ISnippetStore
                 throw new InvalidDataException("Snippet store JSON 'seeded' field must be boolean.");
             }
         }
+
+        var declaredCategories = ParseCategoriesArray(doc.RootElement);
 
         var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var items = new List<SnippetEntry>();
@@ -680,7 +809,31 @@ public sealed class JsonSnippetStore : ISnippetStore
                 UpdatedUtc: candidate.UpdatedUtc));
         }
 
-        return (items.ToArray(), seeded);
+        return (items.ToArray(), declaredCategories, seeded);
+    }
+
+    private static List<string>? ParseCategoriesArray(JsonElement root)
+    {
+        if (!TryGetPropertyCaseInsensitive(root, "categories", out var catElement)
+            || catElement.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var result = new List<string>();
+        foreach (var item in catElement.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                var raw = item.GetString();
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    result.Add(raw);
+                }
+            }
+        }
+
+        return result;
     }
 
     private static bool TryParseJsonCandidate(
@@ -818,7 +971,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             UpdatedUtc: nowUtc)
     ];
 
-    private void WriteSnapshotAtomicNoLock(SnippetEntry[] items)
+    private void WriteSnapshotAtomicNoLock(SnippetEntry[] items, string[] categories)
     {
         var directory = Path.GetDirectoryName(FilePath);
         if (!string.IsNullOrEmpty(directory))
@@ -826,7 +979,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             Directory.CreateDirectory(directory);
         }
 
-        var json = SerializeEnvelope(items);
+        var json = SerializeEnvelope(items, categories);
         var tempPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
 
         try
@@ -852,9 +1005,9 @@ public sealed class JsonSnippetStore : ISnippetStore
         }
     }
 
-    private static string SerializeEnvelope(SnippetEntry[] items)
+    private static string SerializeEnvelope(SnippetEntry[] items, string[] categories)
     {
-        var envelope = new SnippetEnvelope(CurrentEnvelopeVersion, Seeded: true, Items: items);
+        var envelope = new SnippetEnvelope(CurrentEnvelopeVersion, Seeded: true, Items: items, Categories: categories);
         return JsonSerializer.Serialize(envelope, SerializerOptions);
     }
 
@@ -965,7 +1118,110 @@ public sealed class JsonSnippetStore : ISnippetStore
         }
 
         var normalized = TruncateSafely(raw.Trim(), SnippetEntry.MaxCategoryLength).TrimEnd();
-        return normalized.Length == 0 ? SnippetEntry.DefaultCategory : normalized;
+        if (normalized.Length == 0 || IsReservedAllCategory(normalized))
+        {
+            return SnippetEntry.DefaultCategory;
+        }
+
+        return normalized;
+    }
+
+    private static string ValidateAndNormalizeExplicitCategory(string? raw, string paramName)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new ArgumentException("Category name cannot be empty.", paramName);
+        }
+
+        var normalized = TruncateSafely(raw.Trim(), SnippetEntry.MaxCategoryLength).TrimEnd();
+        if (normalized.Length == 0)
+        {
+            throw new ArgumentException("Category name cannot be empty.", paramName);
+        }
+
+        if (IsReservedAllCategory(normalized))
+        {
+            throw new ArgumentException($"Category name '{normalized}' is reserved.", paramName);
+        }
+
+        return normalized;
+    }
+
+    private static bool IsReservedAllCategory(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var trimmed = value.Trim();
+        for (var i = 0; i < ReservedAllCategoryLabels.Length; i++)
+        {
+            if (string.Equals(trimmed, ReservedAllCategoryLabels[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int FindCategoryIndex(string[] categories, string name)
+    {
+        for (var i = 0; i < categories.Length; i++)
+        {
+            if (string.Equals(categories[i], name, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string[] NormalizeAndSortCategories(
+        IEnumerable<string?>? declaredCategories,
+        IEnumerable<SnippetEntry> items)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+
+        void TryAdd(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            var normalized = TruncateSafely(raw.Trim(), SnippetEntry.MaxCategoryLength).TrimEnd();
+            if (normalized.Length == 0 || IsReservedAllCategory(normalized))
+            {
+                return;
+            }
+
+            if (seen.Add(normalized))
+            {
+                list.Add(normalized);
+            }
+        }
+
+        TryAdd(SnippetEntry.DefaultCategory);
+
+        if (declaredCategories is not null)
+        {
+            foreach (var cat in declaredCategories)
+            {
+                TryAdd(cat);
+            }
+        }
+
+        foreach (var item in items)
+        {
+            TryAdd(item.Category);
+        }
+
+        list.Sort(StringComparer.OrdinalIgnoreCase);
+        return list.ToArray();
     }
 
     private static string TruncateSafely(string value, int maxLength)
@@ -989,7 +1245,7 @@ public sealed class JsonSnippetStore : ISnippetStore
 
     private static string NewId() => Guid.NewGuid().ToString("N");
 
-    private sealed record SnippetEnvelope(int Version, bool Seeded, SnippetEntry[] Items);
+    private sealed record SnippetEnvelope(int Version, bool Seeded, SnippetEntry[] Items, string[] Categories);
 
     private readonly record struct ImportedSnippetCandidate(
         string Trigger,

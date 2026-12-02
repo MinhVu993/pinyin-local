@@ -323,5 +323,29 @@
     <sys:String x:Key="Str_Balloon_AnchorResetTitle">已重置锚点位置</sys:String>
     <sys:String x:Key="Str_Balloon_AnchorResetBody">候选窗将自动跟随文本输入光标位置。</sys:String>
 
+    <!-- Snippet Category Manager -->
+    <sys:String x:Key="Str_Snippets_ManageCategoriesTooltip">管理分组列表（新增 / 重命名 / 删除）</sys:String>
+    <sys:String x:Key="Str_CatMgr_Title">管理短语分组</sys:String>
+    <sys:String x:Key="Str_CatMgr_Subtitle">新增、重命名或删除分组。删除分组时，其中的短语将移至默认分组“Chung”。</sys:String>
+    <sys:String x:Key="Str_CatMgr_NewPlaceholder">输入新分组名称...</sys:String>
+    <sys:String x:Key="Str_CatMgr_AddBtn">新增</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenameLabel">重命名所选分组</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenameBtn">重命名</sys:String>
+    <sys:String x:Key="Str_CatMgr_DeleteBtn">删除分组</sys:String>
+    <sys:String x:Key="Str_CatMgr_CloseBtn">关闭</sys:String>
+    <sys:String x:Key="Str_CatMgr_DefaultBadge">默认</sys:String>
+    <sys:String x:Key="Str_CatMgr_ItemCountFormat">{0} 条</sys:String>
+    <sys:String x:Key="Str_CatMgr_AddedFormat">已新增分组“{0}”。</sys:String>
+    <sys:String x:Key="Str_CatMgr_RenamedFormat">已重命名为“{0}”（更新了 {1} 条短语）。</sys:String>
+    <sys:String x:Key="Str_CatMgr_DeletedFormat">已删除分组“{0}”（{1} 条短语已移至 Chung）。</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteTitle">删除分组</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteWithItems">确定要删除分组“{0}”吗？&#10;该分组中的 {1} 条短语将移至“Chung”分组。</sys:String>
+    <sys:String x:Key="Str_CatMgr_ConfirmDeleteEmpty">确定要删除空分组“{0}”吗？</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrEmpty">请输入分组名称。</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrReserved">不能使用保留的分组名称。</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrDuplicate">分组“{0}”已存在。</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrDefaultProtected">默认分组“Chung”不可重命名或删除。</sys:String>
+    <sys:String x:Key="Str_CatMgr_ErrGenericFormat">操作失败：{0}</sys:String>
+
 </ResourceDictionary>
 
