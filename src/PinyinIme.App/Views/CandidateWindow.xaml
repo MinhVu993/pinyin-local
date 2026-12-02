@@ -20,7 +20,7 @@
                 BorderThickness="1"
                 CornerRadius="12"
                 MinWidth="260"
-                MaxWidth="560">
+                MaxWidth="720">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="16"
                                   ShadowDepth="4"
@@ -48,32 +48,43 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Left: PendingCommittedText + CompositionDisplay + ModeBadge -->
-                        <StackPanel Grid.Column="0"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    Margin="0,0,12,0">
-                            <TextBlock Text="{Binding PendingCommittedText}"
+                        <Grid Grid.Column="0"
+                              VerticalAlignment="Center"
+                              Margin="0,0,12,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding PendingCommittedText}"
                                        Visibility="{Binding HasPendingCommittedText, Converter={StaticResource BoolToVisibility}}"
                                        FontFamily="{StaticResource ImeHanziFont}"
                                        FontSize="14"
                                        FontWeight="Medium"
                                        Foreground="{DynamicResource ImeSubTextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="180"
                                        VerticalAlignment="Center"
                                        Margin="0,0,4,0" />
 
-                            <TextBlock Text="{Binding CompositionDisplay}"
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding CompositionDisplay}"
                                        FontFamily="{StaticResource ImeUiFont}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ImeAccentBrush}"
+                                       TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
 
-                            <Border Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                            <Border Grid.Column="2"
+                                    Style="{StaticResource ImeAccentBadgeBorderStyle}"
                                     Margin="8,0,0,0">
                                 <TextBlock Text="{Binding ModeBadge}"
                                            Style="{StaticResource ImeAccentBadgeTextStyle}" />
                             </Border>
-                        </StackPanel>
+                        </Grid>
 
                         <!-- Right: ScriptBadge + PunctuationBadge + PageInfo + Pager Buttons -->
                         <StackPanel Grid.Column="1"
@@ -247,7 +258,7 @@
                                   Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
+                                <WrapPanel Orientation="Horizontal" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>

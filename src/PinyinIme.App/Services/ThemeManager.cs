@@ -53,7 +53,7 @@ public static class ThemeManager
                     (source.EndsWith("LightTheme.xaml", StringComparison.OrdinalIgnoreCase) ||
                      source.EndsWith("DarkTheme.xaml", StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (string.Equals(source, targetUri.OriginalString, StringComparison.OrdinalIgnoreCase))
+                    if (source.EndsWith(targetUri.OriginalString, StringComparison.OrdinalIgnoreCase))
                     {
                         return;
                     }

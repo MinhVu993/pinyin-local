@@ -207,17 +207,16 @@ public partial class CandidateWindow : Window
 
     private System.Windows.Point GetCursorPositionDip()
     {
-        if (Win32Native.GetCursorPos(out var pt))
-        {
-            var source = PresentationSource.FromVisual(this);
-            if (source?.CompositionTarget is not null)
-            {
-                return source.CompositionTarget.TransformFromDevice.Transform(new System.Windows.Point(pt.X, pt.Y));
-            }
+        var screenPx = Win32Native.GetCursorPos(out var pt)
+            ? new System.Windows.Point(pt.X, pt.Y)
+            : PointToScreen(Mouse.GetPosition(this));
 
-            return new System.Windows.Point(pt.X, pt.Y);
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget is not null)
+        {
+            return source.CompositionTarget.TransformFromDevice.Transform(screenPx);
         }
 
-        return PointToScreen(Mouse.GetPosition(this));
+        return screenPx;
     }
 }
