@@ -1,0 +1,17 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="ImeSurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ImeWindowBgBrush" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="ImeSidebarBgBrush" Color="#F3F4F6" />
+    <SolidColorBrush x:Key="ImeBorderBrush" Color="#DCE1E8" />
+    <SolidColorBrush x:Key="ImeDividerBrush" Color="#EEF2F6" />
+    <SolidColorBrush x:Key="ImeTextBrush" Color="#111827" />
+    <SolidColorBrush x:Key="ImeSubTextBrush" Color="#4B5563" />
+    <SolidColorBrush x:Key="ImeMutedBrush" Color="#6B7280" />
+    <SolidColorBrush x:Key="ImeAccentBrush" Color="#2563EB" />
+    <SolidColorBrush x:Key="ImeAccentSoftBrush" Color="#EFF6FF" />
+    <SolidColorBrush x:Key="ImeBadgeBgBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="ImeBadgeTextBrush" Color="#334155" />
+    <SolidColorBrush x:Key="ImeHoverBgBrush" Color="#F8FAFC" />
+    <Color x:Key="ImeShadowColor">#220F172A</Color>
+</ResourceDictionary>

@@ -1,0 +1,314 @@
+<Window x:Class="PinyinIme.App.Views.CandidateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Focusable="False"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        MouseWheel="Window_MouseWheel">
+
+    <Grid Margin="10">
+        <Border Background="{DynamicResource ImeSurfaceBrush}"
+                BorderBrush="{DynamicResource ImeBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12"
+                MinWidth="260"
+                MaxWidth="560">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16"
+                                  ShadowDepth="4"
+                                  Direction="270"
+                                  Opacity="1"
+                                  Color="{DynamicResource ImeShadowColor}" />
+            </Border.Effect>
+
+            <StackPanel>
+                <!-- Header Bar (Draggable without activating) -->
+                <Border x:Name="HeaderBar"
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource ImeDividerBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="12,8,10,7"
+                        Cursor="SizeAll"
+                        MouseLeftButtonDown="HeaderBar_MouseLeftButtonDown"
+                        MouseMove="HeaderBar_MouseMove"
+                        MouseLeftButtonUp="HeaderBar_MouseLeftButtonUp"
+                        LostMouseCapture="HeaderBar_LostMouseCapture">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: PendingCommittedText + CompositionDisplay + ModeBadge -->
+                        <StackPanel Grid.Column="0"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,12,0">
+                            <TextBlock Text="{Binding PendingCommittedText}"
+                                       Visibility="{Binding HasPendingCommittedText, Converter={StaticResource BoolToVisibility}}"
+                                       FontFamily="{StaticResource ImeHanziFont}"
+                                       FontSize="14"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource ImeSubTextBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,4,0" />
+
+                            <TextBlock Text="{Binding CompositionDisplay}"
+                                       FontFamily="{StaticResource ImeUiFont}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ImeAccentBrush}"
+                                       VerticalAlignment="Center" />
+
+                            <Border Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                                    Margin="8,0,0,0">
+                                <TextBlock Text="{Binding ModeBadge}"
+                                           Style="{StaticResource ImeAccentBadgeTextStyle}" />
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Right: ScriptBadge + PunctuationBadge + PageInfo + Pager Buttons -->
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Border Style="{StaticResource ImeBadgeBorderStyle}"
+                                    Margin="0,0,4,0">
+                                <TextBlock Text="{Binding ScriptBadge}"
+                                           Style="{StaticResource ImeBadgeTextStyle}" />
+                            </Border>
+
+                            <Border Style="{StaticResource ImeBadgeBorderStyle}"
+                                    Margin="0,0,8,0">
+                                <TextBlock Text="{Binding PunctuationBadge}"
+                                           Style="{StaticResource ImeBadgeTextStyle}" />
+                            </Border>
+
+                            <TextBlock Text="{Binding PageInfo}"
+                                       FontFamily="{StaticResource ImeUiFont}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,4,0" />
+
+                            <Button Content="‹"
+                                    Style="{StaticResource ImePagerButtonStyle}"
+                                    IsEnabled="{Binding CanGoPrev}"
+                                    Click="PrevPageButton_Click"
+                                    ToolTip="Trang trước" />
+
+                            <Button Content="›"
+                                    Style="{StaticResource ImePagerButtonStyle}"
+                                    IsEnabled="{Binding CanGoNext}"
+                                    Click="NextPageButton_Click"
+                                    ToolTip="Trang sau" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Learning Mode (Vertical List) -->
+                <ItemsControl ItemsSource="{Binding Items}"
+                              Visibility="{Binding IsLearningMode, Converter={StaticResource BoolToVisibility}}"
+                              Margin="6,6,6,6"
+                              Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="RowBorder"
+                                    CornerRadius="8"
+                                    Padding="6,5,10,5"
+                                    Margin="0,1"
+                                    Background="Transparent"
+                                    Cursor="Hand"
+                                    MouseLeftButtonDown="CandidateItem_MouseLeftButtonDown">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- 3px Accent Indicator Bar for Selected Row -->
+                                    <Border x:Name="SelectionIndicator"
+                                            Grid.Column="0"
+                                            Width="3"
+                                            CornerRadius="1.5"
+                                            Margin="0,2,7,2"
+                                            Background="{DynamicResource ImeAccentBrush}"
+                                            Visibility="Hidden" />
+
+                                    <!-- Candidate Number -->
+                                    <TextBlock x:Name="NumberText"
+                                               Grid.Column="1"
+                                               Text="{Binding DisplayNumber}"
+                                               FontFamily="{StaticResource ImeUiFont}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               Width="16"
+                                               Margin="0,0,4,0" />
+
+                                    <!-- Hanzi Display Text -->
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding DisplayText}"
+                                               FontFamily="{StaticResource ImeHanziFont}"
+                                               FontSize="{Binding FontSize}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeTextBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,10,0" />
+
+                                    <!-- Gloss: PinyinTone (accent) · HanViet (muted) · MeaningVi (subtext, trimmed) -->
+                                    <Grid Grid.Column="3" VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding PinyinTone}"
+                                                   Visibility="{Binding IsPinyinVisible, Converter={StaticResource BoolToVisibility}}"
+                                                   FontFamily="{StaticResource ImeUiFont}"
+                                                   FontSize="12.5"
+                                                   FontWeight="Medium"
+                                                   Foreground="{DynamicResource ImeAccentBrush}"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text=" · "
+                                                   Visibility="{Binding ShowHanVietSeparator, Converter={StaticResource BoolToVisibility}}"
+                                                   FontFamily="{StaticResource ImeUiFont}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding HanViet}"
+                                                   Visibility="{Binding IsHanVietVisible, Converter={StaticResource BoolToVisibility}}"
+                                                   FontFamily="{StaticResource ImeUiFont}"
+                                                   FontSize="12"
+                                                   FontWeight="Medium"
+                                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="3"
+                                                   Text=" · "
+                                                   Visibility="{Binding ShowMeaningSeparator, Converter={StaticResource BoolToVisibility}}"
+                                                   FontFamily="{StaticResource ImeUiFont}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="4"
+                                                   Text="{Binding MeaningVi}"
+                                                   Visibility="{Binding IsMeaningVisible, Converter={StaticResource BoolToVisibility}}"
+                                                   FontFamily="{StaticResource ImeUiFont}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ImeSubTextBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                    <Setter TargetName="SelectionIndicator" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="NumberText" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSelected}" Value="False" />
+                                        <Condition Binding="{Binding ElementName=RowBorder, Path=IsMouseOver}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                </MultiDataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Compact Mode (Horizontal Bar + Optional Footer Gloss) -->
+                <StackPanel Visibility="{Binding IsCompactMode, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl ItemsSource="{Binding Items}"
+                                  Margin="8,7,8,7"
+                                  Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="PillBorder"
+                                        CornerRadius="7"
+                                        Padding="8,4"
+                                        Margin="0,0,4,0"
+                                        Background="Transparent"
+                                        Cursor="Hand"
+                                        MouseLeftButtonDown="CandidateItem_MouseLeftButtonDown">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="PillNumber"
+                                                   Text="{Binding DisplayNumber}"
+                                                   FontFamily="{StaticResource ImeUiFont}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,5,0" />
+                                        <TextBlock x:Name="PillText"
+                                                   Text="{Binding DisplayText}"
+                                                   FontFamily="{StaticResource ImeHanziFont}"
+                                                   FontSize="{Binding FontSize}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ImeTextBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="PillBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                        <Setter TargetName="PillNumber" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                        <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsSelected}" Value="False" />
+                                            <Condition Binding="{Binding ElementName=PillBorder, Path=IsMouseOver}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="PillBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                    </MultiDataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Optional Compact Footer Gloss -->
+                    <Border Visibility="{Binding IsCompactFooterVisible, Converter={StaticResource BoolToVisibility}}"
+                            BorderBrush="{DynamicResource ImeDividerBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="12,6,12,7">
+                        <TextBlock Text="{Binding SelectedCompactGloss}"
+                                   FontFamily="{StaticResource ImeUiFont}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ImeSubTextBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
