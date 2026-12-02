@@ -1,0 +1,376 @@
+<Window x:Class="PinyinIme.App.Views.SnippetPaletteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Width="580"
+        SizeToContent="Height"
+        MaxHeight="540"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Margin="12"
+            CornerRadius="12"
+            Background="{DynamicResource ImePopupBackgroundBrush}"
+            BorderBrush="{DynamicResource ImeBorderBrush}"
+            BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect Color="{DynamicResource ImeShadowColor}"
+                              BlurRadius="18"
+                              ShadowDepth="4"
+                              Direction="270"
+                              Opacity="0.85" />
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header Search Bar -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource ImeHeaderBackgroundBrush}"
+                    CornerRadius="11,11,0,0"
+                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,11,12,11">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0"
+                            Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                            Padding="7,3"
+                            Margin="0,0,10,0">
+                        <TextBlock Text="/"
+                                   Style="{StaticResource ImeAccentBadgeTextStyle}"
+                                   FontSize="13.5"
+                                   FontWeight="Bold" />
+                    </Border>
+
+                    <Grid Grid.Column="1" VerticalAlignment="Center">
+                        <TextBox x:Name="SearchBox"
+                                 Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Padding="0"
+                                 VerticalContentAlignment="Center"
+                                 FontFamily="{StaticResource ImeUiFont}"
+                                 FontSize="14.5"
+                                 Foreground="{DynamicResource ImeTextBrush}"
+                                 CaretBrush="{DynamicResource ImeTextBrush}"
+                                 SelectionBrush="{DynamicResource ImeAccentBrush}" />
+
+                        <TextBlock Text="Tìm theo mã tắt (/sig), tiêu đề, nhóm hoặc nội dung..."
+                                   FontFamily="{StaticResource ImeUiFont}"
+                                   FontSize="13.5"
+                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+
+                    <Border Grid.Column="2"
+                            Style="{StaticResource ImeBadgeBorderStyle}"
+                            Padding="8,3"
+                            Margin="10,0,0,0">
+                        <TextBlock Text="Esc đóng · Enter chèn"
+                                   Style="{StaticResource ImeBadgeTextStyle}" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Category Filter Chip Bar -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource ImeSidebarBgBrush}"
+                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,7">
+                <ItemsControl ItemsSource="{Binding CategoryChips}"
+                              Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding Name}"
+                                    Focusable="False"
+                                    Cursor="Hand"
+                                    Margin="0,2,6,2">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="ChipBorder"
+                                                Background="{DynamicResource ImeSurfaceBrush}"
+                                                BorderBrush="{DynamicResource ImeDividerBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="10,4"
+                                                SnapsToDevicePixels="True">
+                                            <TextBlock x:Name="ChipText"
+                                                       Text="{Binding Name}"
+                                                       FontFamily="{StaticResource ImeUiFont}"
+                                                       FontSize="12"
+                                                       FontWeight="Medium"
+                                                       Foreground="{DynamicResource ImeSubTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                <Setter TargetName="ChipText" Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsSelected}" Value="False" />
+                                                    <Condition Binding="{Binding ElementName=ChipBorder, Path=IsMouseOver}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+                                            </MultiDataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- Snippet Results List -->
+            <Grid Grid.Row="2" Margin="8,6,8,6">
+                <ListBox x:Name="ResultsListBox"
+                         ItemsSource="{Binding Items}"
+                         SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                         MaxHeight="225"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.CanContentScroll="False"
+                         VirtualizingPanel.IsVirtualizing="False">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0,1" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <EventSetter Event="MouseDoubleClick" Handler="ResultsListBoxItem_MouseDoubleClick" />
+                            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="ResultsListBoxItem_PreviewMouseLeftButtonUp" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="RowBorder"
+                                                CornerRadius="8"
+                                                Padding="6,7,10,7"
+                                                Background="Transparent"
+                                                SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border x:Name="SelectionIndicator"
+                                                        Grid.Column="0"
+                                                        Width="3"
+                                                        CornerRadius="1.5"
+                                                        Margin="0,1,8,1"
+                                                        Background="{DynamicResource ImeAccentBrush}"
+                                                        Visibility="Hidden" />
+
+                                                <ContentPresenter Grid.Column="1" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                <Setter TargetName="SelectionIndicator" Property="Visibility" Value="Visible" />
+                                            </Trigger>
+                                            <MultiTrigger>
+                                                <MultiTrigger.Conditions>
+                                                    <Condition Property="IsSelected" Value="False" />
+                                                    <Condition Property="IsMouseOver" Value="True" />
+                                                </MultiTrigger.Conditions>
+                                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                            </MultiTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0"
+                                            Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                                            Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding TriggerDisplay}"
+                                                   Style="{StaticResource ImeAccentBadgeTextStyle}"
+                                                   FontSize="11.5" />
+                                    </Border>
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Title}"
+                                               FontFamily="{StaticResource ImeUiFont}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeTextBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+
+                                    <Border Grid.Column="2"
+                                            Style="{StaticResource ImeBadgeBorderStyle}"
+                                            Margin="8,0,0,0">
+                                        <TextBlock Text="{Binding Category}"
+                                                   Style="{StaticResource ImeBadgeTextStyle}"
+                                                   FontSize="10.5" />
+                                    </Border>
+                                </Grid>
+
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding SingleLinePreview}"
+                                           FontFamily="{StaticResource ImeHanziFont}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ImeSubTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,4,0,0" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock Text="Không tìm thấy đoạn mẫu phù hợp."
+                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
+                           FontFamily="{StaticResource ImeUiFont}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource ImeMutedBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="0,24,0,24" />
+            </Grid>
+
+            <!-- Live Preview Card -->
+            <Border Grid.Row="3"
+                    Margin="10,0,10,8"
+                    Background="{DynamicResource ImeSurfaceBrush}"
+                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,8">
+                <StackPanel>
+                    <TextBlock Text="XEM TRƯỚC KẾT QUẢ BUNG"
+                               FontFamily="{StaticResource ImeUiFont}"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ImeMutedBrush}"
+                               Margin="0,0,0,4" />
+
+                    <ScrollViewer MaxHeight="95"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False">
+                        <Grid>
+                            <TextBlock Text="{Binding LivePreviewText}"
+                                       Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}"
+                                       FontFamily="{StaticResource ImeHanziFont}"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource ImeTextBrush}"
+                                       TextWrapping="Wrap" />
+
+                            <TextBlock Text="Chưa chọn đoạn mẫu."
+                                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
+                                       FontFamily="{StaticResource ImeUiFont}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource ImeMutedBrush}" />
+                        </Grid>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+
+            <!-- Footer Bar -->
+            <Border Grid.Row="4"
+                    Background="{DynamicResource ImeHeaderBackgroundBrush}"
+                    CornerRadius="0,0,11,11"
+                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="14,8,12,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="↑↓ chọn · Enter / Click đúp chèn ngay · "
+                                   FontFamily="{StaticResource ImeUiFont}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource ImeMutedBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ResultCountText}"
+                                   FontFamily="{StaticResource ImeUiFont}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ImeSubTextBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Content="Chèn ngay"
+                            Command="{Binding CommitSelectedCommand}"
+                            Style="{StaticResource ImePrimaryButtonStyle}"
+                            Padding="14,6"
+                            FontSize="12.5"
+                            Focusable="False" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

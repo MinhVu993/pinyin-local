@@ -37,9 +37,17 @@ public sealed class ImeCoordinator : IDisposable
             SingleWriter = false
         });
 
+    private readonly Channel<string> _snippetUseChannel =
+        Channel.CreateUnbounded<string>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = false
+        });
+
     private UserSettings _settings = new();
     private DictionaryRepository? _dictionary;
     private UserLexiconStore? _userLexicon;
+    private JsonSnippetStore? _snippetStore;
     private ScriptConverter? _scriptConverter;
     private InputSession? _inputSession;
     private CandidateWindow? _candidateWindow;
@@ -50,7 +58,11 @@ public sealed class ImeCoordinator : IDisposable
     private HandwritingWindow? _handwritingWindow;
     private VoiceRecognitionService? _voiceService;
     private VoiceWindow? _voiceWindow;
+    private SnippetPaletteWindow? _snippetPaletteWindow;
+    private IntPtr _snippetPaletteHwnd;
+    private IntPtr _paletteTargetHwnd;
     private Task? _learningTask;
+    private Task? _snippetUseTask;
 
     private long _popupRenderSeq;
     private bool _uipiHintShown;
@@ -102,6 +114,7 @@ public sealed class ImeCoordinator : IDisposable
         {
             _dictionary = new DictionaryRepository(dictPath);
             _userLexicon = new UserLexiconStore(userDbPath);
+            _snippetStore = new JsonSnippetStore(JsonSnippetStore.DefaultFilePath);
             _scriptConverter = new ScriptConverter();
 
             var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
@@ -109,7 +122,10 @@ public sealed class ImeCoordinator : IDisposable
                 candidateEngine,
                 new PunctuationMapper(),
                 _settings,
-                InputLanguageMode.Chinese);
+                InputLanguageMode.Chinese,
+                _snippetStore,
+                GetClipboardTextSafe,
+                static () => DateTimeOffset.Now);
 
             if (_settings.ScriptMode == ChineseScriptMode.Traditional)
             {
@@ -117,6 +133,7 @@ public sealed class ImeCoordinator : IDisposable
             }
 
             _learningTask = Task.Run(ConsumeLearningQueueAsync);
+            _snippetUseTask = Task.Run(ConsumeSnippetUseQueueAsync);
 
             _candidateWindow = new CandidateWindow();
             var candidateHwnd = new WindowInteropHelper(_candidateWindow).EnsureHandle();
@@ -132,6 +149,7 @@ public sealed class ImeCoordinator : IDisposable
             _trayIcon.SkinSelected += OnSkinSelectedFromTray;
             _trayIcon.OpenHandwritingRequested += ToggleHandwritingWindow;
             _trayIcon.OpenVoiceRequested += ToggleVoiceWindow;
+            _trayIcon.OpenSnippetPaletteRequested += ToggleSnippetPaletteWindow;
             _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
             _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
             _trayIcon.ExitRequested += _requestShutdown;
@@ -154,6 +172,13 @@ public sealed class ImeCoordinator : IDisposable
                 _trayIcon.ShowBalloon(
                     "Đã khôi phục dữ liệu người dùng",
                     "Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.");
+            }
+
+            if (_snippetStore.RecoveredFromCorruption)
+            {
+                _trayIcon.ShowBalloon(
+                    "Đã khôi phục kho đoạn mẫu",
+                    "Tệp snippets.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
             }
 
             _focusMonitor.SetExcludedWindowHandle(candidateHwnd);
@@ -366,6 +391,124 @@ public sealed class ImeCoordinator : IDisposable
         _voiceWindow.Show();
     }
 
+    public void ToggleSnippetPaletteWindow()
+    {
+        if (_disposed || _snippetStore is null || _scriptConverter is null || _inputSession is null)
+        {
+            return;
+        }
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(ToggleSnippetPaletteWindow);
+            return;
+        }
+
+        if (_snippetPaletteWindow is not null && _snippetPaletteWindow.IsVisible)
+        {
+            _snippetPaletteWindow.Hide();
+            return;
+        }
+
+        var fg = Win32Native.GetForegroundWindow();
+        var existingPaletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
+        if (fg != IntPtr.Zero && fg != existingPaletteHwnd)
+        {
+            _paletteTargetHwnd = fg;
+        }
+
+        ChineseScriptMode scriptMode;
+        lock (_sessionLock)
+        {
+            if (_inputSession.IsComposing)
+            {
+                _inputSession.CancelComposition();
+            }
+
+            scriptMode = _settings.ScriptMode;
+        }
+
+        Interlocked.Increment(ref _popupRenderSeq);
+        _candidateWindow?.HidePopup();
+
+        if (_snippetPaletteWindow is null)
+        {
+            _snippetPaletteWindow = new SnippetPaletteWindow(
+                _snippetStore,
+                _scriptConverter,
+                GetClipboardTextSafe);
+            var hwnd = new WindowInteropHelper(_snippetPaletteWindow).EnsureHandle();
+            Volatile.Write(ref _snippetPaletteHwnd, hwnd);
+            _snippetPaletteWindow.SnippetCommitted += OnSnippetCommittedFromPalette;
+        }
+
+        _snippetPaletteWindow.OpenAndFocus(scriptMode);
+    }
+
+    private void OnSnippetCommittedFromPalette(SnippetEntry entry, ExpandedSnippet expanded)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _snippetPaletteWindow?.Hide();
+        EnqueueSnippetUse(entry.Id);
+
+        var targetHwnd = _paletteTargetHwnd;
+        _ = RestoreFocusAndCommitSnippetAsync(targetHwnd, expanded);
+    }
+
+    private async Task RestoreFocusAndCommitSnippetAsync(IntPtr targetHwnd, ExpandedSnippet expanded)
+    {
+        try
+        {
+            if (targetHwnd == IntPtr.Zero || !Win32Native.IsWindow(targetHwnd))
+            {
+                return;
+            }
+
+            Win32Native.SetForegroundWindow(targetHwnd);
+            await Task.Delay(45).ConfigureAwait(false);
+
+            if (_disposed || !Win32Native.IsWindow(targetHwnd))
+            {
+                return;
+            }
+
+            await _dispatcher.InvokeAsync(() =>
+            {
+                if (!_disposed && Win32Native.IsWindow(targetHwnd))
+                {
+                    CommitTextToTarget(expanded.Text, expanded.CursorLeftSteps);
+                }
+            }, DispatcherPriority.Send);
+        }
+        catch
+        {
+            // Never allow unhandled async exceptions during focus restoration.
+        }
+    }
+
+    private string GetClipboardTextSafe()
+    {
+        if (!_dispatcher.CheckAccess())
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            return System.Windows.Clipboard.ContainsText()
+                ? System.Windows.Clipboard.GetText()
+                : string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
     private bool OnKeyIntercepted(ImeKeyEvent keyEvent)
     {
         if (_disposed || _inputSession is null)
@@ -385,6 +528,18 @@ public sealed class ImeCoordinator : IDisposable
             return true;
         }
 
+        if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed && keyEvent.Key == ImeKey.P)
+        {
+            _dispatcher.BeginInvoke(ToggleSnippetPaletteWindow);
+            return true;
+        }
+
+        var paletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
+        if (paletteHwnd != IntPtr.Zero && Win32Native.GetForegroundWindow() == paletteHwnd)
+        {
+            return false;
+        }
+
         InputResult result;
         UserSettings settingsSnapshot;
 
@@ -402,11 +557,13 @@ public sealed class ImeCoordinator : IDisposable
         }
 
         EnqueueLearnedItems(result.LearnedItems);
+        EnqueueSnippetUse(result.UsedSnippetId);
 
-        if (!string.IsNullOrEmpty(result.CommitText))
+        if (!string.IsNullOrEmpty(result.CommitText) || result.CursorLeftSteps > 0)
         {
-            var textToCommit = result.CommitText;
-            _dispatcher.BeginInvoke(DispatcherPriority.Send, () => CommitTextToTarget(textToCommit));
+            var textToCommit = result.CommitText ?? string.Empty;
+            var cursorLeftSteps = result.CursorLeftSteps;
+            _dispatcher.BeginInvoke(DispatcherPriority.Send, () => CommitTextToTarget(textToCommit, cursorLeftSteps));
         }
 
         SchedulePopupUpdate(result, settingsSnapshot);
@@ -420,14 +577,14 @@ public sealed class ImeCoordinator : IDisposable
         return result.Handled;
     }
 
-    private void CommitTextToTarget(string text)
+    private void CommitTextToTarget(string text, int cursorLeftSteps = 0)
     {
-        if (_disposed || string.IsNullOrEmpty(text))
+        if (_disposed || (string.IsNullOrEmpty(text) && cursorLeftSteps <= 0))
         {
             return;
         }
 
-        var sent = _textInjector.SendText(text);
+        var sent = _textInjector.SendText(text, cursorLeftSteps);
         if (!sent && !_uipiHintShown && !AdminElevationHelper.IsRunningAsAdministrator())
         {
             _uipiHintShown = true;
@@ -786,10 +943,11 @@ public sealed class ImeCoordinator : IDisposable
     private void ApplyResultFromUi(InputResult result, UserSettings settingsSnapshot)
     {
         EnqueueLearnedItems(result.LearnedItems);
+        EnqueueSnippetUse(result.UsedSnippetId);
 
-        if (!string.IsNullOrEmpty(result.CommitText))
+        if (!string.IsNullOrEmpty(result.CommitText) || result.CursorLeftSteps > 0)
         {
-            CommitTextToTarget(result.CommitText);
+            CommitTextToTarget(result.CommitText ?? string.Empty, result.CursorLeftSteps);
         }
 
         SchedulePopupUpdate(result, settingsSnapshot);
@@ -834,6 +992,36 @@ public sealed class ImeCoordinator : IDisposable
         for (var i = 0; i < items.Count; i++)
         {
             _learningChannel.Writer.TryWrite(items[i]);
+        }
+    }
+
+    private void EnqueueSnippetUse(string? snippetId)
+    {
+        if (!string.IsNullOrWhiteSpace(snippetId))
+        {
+            _snippetUseChannel.Writer.TryWrite(snippetId);
+        }
+    }
+
+    private async Task ConsumeSnippetUseQueueAsync()
+    {
+        try
+        {
+            await foreach (var snippetId in _snippetUseChannel.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                try
+                {
+                    _snippetStore?.RecordUse(snippetId);
+                }
+                catch
+                {
+                    // Never crash background snippet usage consumer on transient I/O errors.
+                }
+            }
+        }
+        catch
+        {
+            // Channel completed or canceled during shutdown.
         }
     }
 
@@ -943,6 +1131,26 @@ public sealed class ImeCoordinator : IDisposable
             // Ignore shutdown wait timeouts.
         }
 
+        _snippetUseChannel.Writer.TryComplete();
+        try
+        {
+            _snippetUseTask?.Wait(TimeSpan.FromMilliseconds(1500));
+        }
+        catch
+        {
+            // Ignore shutdown wait timeouts.
+        }
+
+        if (_snippetPaletteWindow is not null)
+        {
+            _snippetPaletteWindow.SnippetCommitted -= OnSnippetCommittedFromPalette;
+            _snippetPaletteWindow.AllowClose = true;
+            _snippetPaletteWindow.Close();
+            _snippetPaletteWindow = null;
+        }
+
+        Volatile.Write(ref _snippetPaletteHwnd, IntPtr.Zero);
+
         if (_settingsWindow is not null)
         {
             _settingsWindow.AllowClose = true;
@@ -974,8 +1182,12 @@ public sealed class ImeCoordinator : IDisposable
             _candidateWindow = null;
         }
 
-        _trayIcon?.Dispose();
-        _trayIcon = null;
+        if (_trayIcon is not null)
+        {
+            _trayIcon.OpenSnippetPaletteRequested -= ToggleSnippetPaletteWindow;
+            _trayIcon.Dispose();
+            _trayIcon = null;
+        }
 
         _userLexicon?.Dispose();
         _userLexicon = null;
