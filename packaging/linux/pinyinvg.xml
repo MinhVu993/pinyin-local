@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.freedesktop.IBus.PinyinVG</name>
+  <description>Pinyin VG Chinese Input Method with Vietnamese Gloss</description>
+  <exec>/usr/lib/pinyin-vg/PinyinIme.Linux --ibus</exec>
+  <version>1.0.0</version>
+  <author>Pinyin VG Contributors</author>
+  <license>MIT</license>
+  <homepage>https://github.com/vuhuynh/pinyin-vg</homepage>
+  <textdomain>pinyin-vg</textdomain>
+  <engines>
+    <engine>
+      <name>pinyinvg</name>
+      <language>zh</language>
+      <license>MIT</license>
+      <author>Pinyin VG Contributors</author>
+      <icon>/usr/share/pixmaps/pinyin-vg.png</icon>
+      <layout>default</layout>
+      <longname>Pinyin VG (Chinese + Hán-Việt)</longname>
+      <description>Smart Pinyin IME with Pinyin tone, Hán-Việt, and Vietnamese meaning gloss</description>
+      <rank>90</rank>
+      <symbol>拼</symbol>
+      <setup>/usr/lib/pinyin-vg/PinyinIme.Linux --settings</setup>
+    </engine>
+  </engines>
+</component>

@@ -1,0 +1,11 @@
+Package: pinyin-vg
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: ibus, libfontconfig1, libx11-6, libice6, libsm6
+Maintainer: Pinyin VG Team <support@pinyinvg.local>
+Description: Pinyin VG Chinese Input Method for Linux (IBus + Avalonia)
+ Smart Chinese Pinyin input method engine for IBus with Pinyin tone marks,
+ Hán-Việt readings, Vietnamese meanings, custom dictionary, fuzzy Pinyin,
+ Shuangpin schemes, and reusable /snippet expansion.

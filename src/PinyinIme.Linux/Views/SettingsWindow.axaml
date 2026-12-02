@@ -1,0 +1,192 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PinyinIme.Linux.Views.SettingsWindow"
+        Title="Pinyin VG — Settings"
+        Width="860"
+        Height="640"
+        MinWidth="760"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel Margin="16">
+    <!-- Footer Action Bar -->
+    <Border DockPanel.Dock="Bottom" Padding="0,12,0,0" BorderThickness="0,1,0,0" BorderBrush="#33888888">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock x:Name="StatusText"
+                   Grid.Column="0"
+                   VerticalAlignment="Center"
+                   Opacity="0.8"
+                   Text="" />
+        <Button x:Name="SaveButton"
+                Grid.Column="1"
+                Margin="0,0,8,0"
+                Padding="18,8"
+                Classes="accent"
+                Click="OnSaveClick"
+                Content="Lưu cài đặt" />
+        <Button x:Name="CloseButton"
+                Grid.Column="2"
+                Padding="16,8"
+                Click="OnCloseClick"
+                Content="Đóng" />
+      </Grid>
+    </Border>
+
+    <!-- Main Tab Control -->
+    <TabControl>
+      <!-- TAB 1: General -->
+      <TabItem x:Name="TabGeneral" Header="Chung">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14" Margin="8,12,12,12">
+            <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto">
+              <TextBlock x:Name="LblUiLanguage" Grid.Row="0" Grid.Column="0" Margin="0,0,0,10" VerticalAlignment="Center" Text="Ngôn ngữ giao diện" />
+              <ComboBox x:Name="CmbUiLanguage" Grid.Row="0" Grid.Column="1" Margin="0,0,0,10" Width="260" SelectionChanged="OnUiLanguageChanged">
+                <ComboBoxItem Content="Tiếng Việt" />
+                <ComboBoxItem Content="English" />
+                <ComboBoxItem Content="简体中文" />
+              </ComboBox>
+
+              <TextBlock x:Name="LblScriptMode" Grid.Row="1" Grid.Column="0" Margin="0,0,0,10" VerticalAlignment="Center" Text="Kiểu chữ Hán" />
+              <ComboBox x:Name="CmbScriptMode" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" Width="260">
+                <ComboBoxItem x:Name="OptSimplified" Content="Giản thể (简体)" />
+                <ComboBoxItem x:Name="OptTraditional" Content="Phồn thể (繁體)" />
+              </ComboBox>
+
+              <TextBlock x:Name="LblPinyinScheme" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Text="Kiểu gõ Pinyin" />
+              <ComboBox x:Name="CmbPinyinScheme" Grid.Row="2" Grid.Column="1" Width="260">
+                <ComboBoxItem Content="Quanpin (全拼)" />
+                <ComboBoxItem Content="Xiaohe (小鹤双拼)" />
+                <ComboBoxItem Content="Microsoft (微软双拼)" />
+                <ComboBoxItem Content="Ziranma (自然码)" />
+              </ComboBox>
+            </Grid>
+
+            <Separator />
+
+            <StackPanel Spacing="8">
+              <CheckBox x:Name="ChkChinesePunctuation" Content="Dùng dấu câu tiếng Trung (，。！？)" />
+              <CheckBox x:Name="ChkEnableLearning" Content="Tự học tần suất từ người dùng" />
+              <CheckBox x:Name="ChkShiftToggle" Content="Nhấn nhanh Shift để chuyển Trung / Anh" />
+              <CheckBox x:Name="ChkSnippetsInEnglish" Content="Cho phép gõ /snippet khi đang ở chế độ Tiếng Anh" />
+            </StackPanel>
+
+            <Separator />
+
+            <StackPanel Spacing="8">
+              <CheckBox x:Name="ChkFuzzyEnabled"
+                        Content="Bật Pinyin mờ (Fuzzy Pinyin)"
+                        IsCheckedChanged="OnFuzzyEnabledChanged" />
+              <WrapPanel x:Name="FuzzyPairsPanel" Orientation="Horizontal" Margin="20,4,0,0">
+                <CheckBox x:Name="ChkFuzzyZhZ" Margin="0,0,16,6" Content="zh ↔ z" />
+                <CheckBox x:Name="ChkFuzzyChC" Margin="0,0,16,6" Content="ch ↔ c" />
+                <CheckBox x:Name="ChkFuzzyShS" Margin="0,0,16,6" Content="sh ↔ s" />
+                <CheckBox x:Name="ChkFuzzyNL" Margin="0,0,16,6" Content="n ↔ l" />
+                <CheckBox x:Name="ChkFuzzyFH" Margin="0,0,16,6" Content="f ↔ h" />
+                <CheckBox x:Name="ChkFuzzyRL" Margin="0,0,16,6" Content="r ↔ l" />
+                <CheckBox x:Name="ChkFuzzyAnAng" Margin="0,0,16,6" Content="an ↔ ang" />
+                <CheckBox x:Name="ChkFuzzyEnEng" Margin="0,0,16,6" Content="en ↔ eng" />
+                <CheckBox x:Name="ChkFuzzyInIng" Margin="0,0,16,6" Content="in ↔ ing" />
+                <CheckBox x:Name="ChkFuzzyIanIang" Margin="0,0,16,6" Content="ian ↔ iang" />
+                <CheckBox x:Name="ChkFuzzyUanUang" Margin="0,0,16,6" Content="uan ↔ uang" />
+              </WrapPanel>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 2: Appearance -->
+      <TabItem x:Name="TabAppearance" Header="Giao diện">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14" Margin="8,12,12,12">
+            <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto">
+              <TextBlock x:Name="LblDisplayMode" Grid.Row="0" Grid.Column="0" Margin="0,0,0,12" VerticalAlignment="Center" Text="Chế độ hiển thị ứng viên" />
+              <ComboBox x:Name="CmbDisplayMode" Grid.Row="0" Grid.Column="1" Margin="0,0,0,12" Width="260">
+                <ComboBoxItem x:Name="OptLearning" Content="Học tập (kèm chú giải)" />
+                <ComboBoxItem x:Name="OptCompact" Content="Gọn nhẹ (chỉ chữ Hán)" />
+              </ComboBox>
+
+              <TextBlock x:Name="LblFontSize" Grid.Row="1" Grid.Column="0" Margin="0,0,0,12" VerticalAlignment="Center" Text="Cỡ chữ (12–24)" />
+              <NumericUpDown x:Name="NumFontSize" Grid.Row="1" Grid.Column="1" Margin="0,0,0,12" Width="140" Minimum="12" Maximum="24" Increment="1" FormatString="0" HorizontalAlignment="Left" />
+
+              <TextBlock x:Name="LblPageSize" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Text="Số ứng viên mỗi trang (5–9)" />
+              <NumericUpDown x:Name="NumPageSize" Grid.Row="2" Grid.Column="1" Width="140" Minimum="5" Maximum="9" Increment="1" FormatString="0" HorizontalAlignment="Left" />
+            </Grid>
+
+            <Separator />
+
+            <StackPanel Spacing="8">
+              <CheckBox x:Name="ChkShowPinyinTone" Content="Hiển thị Pinyin có dấu thanh" />
+              <CheckBox x:Name="ChkShowHanViet" Content="Hiển thị âm Hán-Việt" />
+              <CheckBox x:Name="ChkShowMeaningVi" Content="Hiển thị nghĩa tiếng Việt" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 3: Custom Dictionary -->
+      <TabItem x:Name="TabCustomDict" Header="Từ điển cá nhân">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="8,12,8,8">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+            <TextBox x:Name="TxtDictSearch" Margin="0,0,8,0" Watermark="Tìm theo Pinyin, chữ Hán, Hán-Việt..." TextChanged="OnDictSearchChanged" />
+            <Button x:Name="BtnDictDelete" Grid.Column="1" Content="Xóa mục chọn" Click="OnDictDeleteClick" />
+          </Grid>
+
+          <ListBox x:Name="LstCustomWords" Grid.Row="1" Margin="0,0,0,10" SelectionMode="Single" />
+
+          <Border Grid.Row="2" Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="#33888888">
+            <Grid ColumnDefinitions="1.1*,1.1*,1*,1.5*,Auto">
+              <TextBox x:Name="TxtNewPinyin" Grid.Column="0" Margin="0,0,8,0" Watermark="Pinyin (vd: nihao)" />
+              <TextBox x:Name="TxtNewPhrase" Grid.Column="1" Margin="0,0,8,0" Watermark="Chữ Hán (vd: 你好)" />
+              <TextBox x:Name="TxtNewHanViet" Grid.Column="2" Margin="0,0,8,0" Watermark="Hán-Việt" />
+              <TextBox x:Name="TxtNewMeaning" Grid.Column="3" Margin="0,0,8,0" Watermark="Nghĩa tiếng Việt" />
+              <Button x:Name="BtnDictAdd" Grid.Column="4" Content="Thêm từ" Click="OnDictAddClick" />
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- TAB 4: Snippets & Categories -->
+      <TabItem x:Name="TabSnippets" Header="Snippets">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="8,12,8,8">
+          <!-- Search + Category filter + Category management -->
+          <Grid Grid.Row="0" ColumnDefinitions="*,180,Auto,Auto" Margin="0,0,0,10">
+            <TextBox x:Name="TxtSnippetSearch" Grid.Column="0" Margin="0,0,8,0" Watermark="Tìm snippet..." TextChanged="OnSnippetFilterChanged" />
+            <ComboBox x:Name="CmbCategoryFilter" Grid.Column="1" Margin="0,0,8,0" HorizontalAlignment="Stretch" SelectionChanged="OnSnippetFilterChanged" />
+            <Button x:Name="BtnAddCategory" Grid.Column="2" Margin="0,0,8,0" Content="+ Nhóm" Click="OnAddCategoryClick" />
+            <Button x:Name="BtnDeleteCategory" Grid.Column="3" Content="- Nhóm" Click="OnDeleteCategoryClick" />
+          </Grid>
+
+          <!-- Snippet list + Editor -->
+          <Grid Grid.Row="1" ColumnDefinitions="1.1*,1.4*" Margin="0,0,0,10">
+            <ListBox x:Name="LstSnippets" Grid.Column="0" Margin="0,0,12,0" SelectionChanged="OnSnippetSelectionChanged" />
+
+            <Border Grid.Column="1" Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="#33888888">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,*">
+                  <TextBox x:Name="TxtSnippetTrigger" Grid.Column="0" Margin="0,0,8,0" Watermark="Trigger (vd: mail)" />
+                  <ComboBox x:Name="CmbSnippetCategory" Grid.Column="1" HorizontalAlignment="Stretch" />
+                </Grid>
+                <TextBox x:Name="TxtSnippetTitle" Watermark="Tiêu đề" />
+                <TextBox x:Name="TxtSnippetContent"
+                         Height="150"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Watermark="Nội dung — hỗ trợ {date}, {date_cn}, {time}, {cursor}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="BtnSnippetSave" Content="Lưu / Cập nhật" Click="OnSnippetSaveClick" />
+                  <Button x:Name="BtnSnippetNew" Content="Mới" Click="OnSnippetNewClick" />
+                  <Button x:Name="BtnSnippetDelete" Content="Xóa" Click="OnSnippetDeleteClick" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <!-- New category inline input -->
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <TextBox x:Name="TxtNewCategoryName" Grid.Column="0" Margin="0,0,8,0" Watermark="Tên nhóm mới (để nhấn + Nhóm)..." />
+            <TextBlock x:Name="LblSnippetVarsHint" Grid.Column="1" VerticalAlignment="Center" Opacity="0.7" Text="Biến: {date}, {date_cn}, {time}, {cursor}" />
+          </Grid>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

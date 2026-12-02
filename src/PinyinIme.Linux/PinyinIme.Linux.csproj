@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyTitle>Pinyin VG</AssemblyTitle>
+    <Product>Pinyin VG</Product>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PinyinIme.Core\PinyinIme.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tmds.DBus" Version="0.95.2" />
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\data\pinyin_dict.db" Link="data\pinyin_dict.db" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\data\pinyin_dict.db')" />
+    <Content Include="..\..\data\handwriting_strokes.bin" Link="data\handwriting_strokes.bin" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\data\handwriting_strokes.bin')" />
+    <Content Include="..\PinyinIme.App\logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\PinyinIme.App\logo.png')" />
+  </ItemGroup>
+
+</Project>

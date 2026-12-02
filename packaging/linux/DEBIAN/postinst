@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system || true
+fi
+
+echo ""
+echo "================================================================="
+echo "  Pinyin VG da duoc cai dat thanh cong!"
+echo "  Huong dan kich hoat tren Ubuntu / Debian / Linux Mint:"
+echo "    1. Chay: ibus restart"
+echo "    2. Mo IBus Preferences (ibus-setup) -> Input Method -> Add"
+echo "       -> Chinese -> Pinyin VG (Chinese + Han-Viet)"
+echo "    3. Tren Ubuntu Settings -> Keyboard -> Input Sources -> Add"
+echo "    4. Mo giao dien cai dat: Pinyin VG Settings (hoac /usr/lib/pinyin-vg/PinyinIme.Linux --settings)"
+echo "================================================================="
+echo ""
+
+exit 0
