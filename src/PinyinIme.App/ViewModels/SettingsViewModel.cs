@@ -35,9 +35,14 @@ public sealed class SettingsViewModel : ObservableObject
             : "Đang chạy ở quyền người dùng thường. Nếu cần gõ vào cửa sổ Admin (Task Manager, Terminal quyền cao), hãy khởi động lại với quyền Administrator.";
 
         SelectTabCommand = new RelayCommand<object>(SelectTab);
+        SelectSkinCommand = new RelayCommand<string>(SelectSkin);
         RestartAsAdminCommand = new RelayCommand(() => RestartAsAdminRequested?.Invoke(), () => !IsRunningAsAdmin);
         ResetAnchorCommand = new RelayCommand(() => ResetAnchorRequested?.Invoke());
         ToggleLanguageCommand = new RelayCommand(() => ToggleLanguageRequested?.Invoke());
+
+        SkinCards = SkinCatalog.AllChoices
+            .Select(c => new SkinCardViewModel(c, string.Equals(c.Id, _settings.SkinId, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
     }
 
     public event Action<UserSettings>? SettingsChanged;
@@ -49,9 +54,12 @@ public sealed class SettingsViewModel : ObservableObject
 
     public CandidateViewModel PreviewCandidate { get; }
 
+    public IReadOnlyList<SkinCardViewModel> SkinCards { get; }
+
     public IReadOnlyList<int> PageSizeOptions { get; } = [5, 6, 7, 8, 9];
 
     public RelayCommand<object> SelectTabCommand { get; }
+    public RelayCommand<string> SelectSkinCommand { get; }
     public RelayCommand RestartAsAdminCommand { get; }
     public RelayCommand ResetAnchorCommand { get; }
     public RelayCommand ToggleLanguageCommand { get; }
@@ -319,6 +327,47 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public int PopupOpacityPercent
+    {
+        get => (int)Math.Round(_settings.PopupOpacity * 100.0);
+        set
+        {
+            var clampedPct = Math.Clamp(value, 70, 100);
+            var opacity = clampedPct / 100.0;
+            if (Math.Abs(_settings.PopupOpacity - opacity) > 0.001)
+            {
+                _settings.PopupOpacity = opacity;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public int PopupCornerRadius
+    {
+        get => _settings.PopupCornerRadius;
+        set
+        {
+            var clamped = Math.Clamp(value, UserSettings.MinPopupCornerRadius, UserSettings.MaxPopupCornerRadius);
+            if (_settings.PopupCornerRadius != clamped)
+            {
+                _settings.PopupCornerRadius = clamped;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public string ActiveSkinDisplayName
+    {
+        get
+        {
+            var choice = SkinCatalog.AllChoices.FirstOrDefault(
+                c => string.Equals(c.Id, _settings.SkinId, StringComparison.OrdinalIgnoreCase));
+            return choice is not null ? $"{choice.DisplayName} ({choice.Category})" : "Theo Windows";
+        }
+    }
+
     public string SandboxText
     {
         get => _sandboxText;
@@ -335,6 +384,8 @@ public sealed class SettingsViewModel : ObservableObject
             _settings = settings.Clone();
             _settings.Clamp();
             _languageMode = lang;
+
+            UpdateSelectedSkinCard();
 
             OnPropertyChanged(nameof(IsChineseActive));
             OnPropertyChanged(nameof(StatusText));
@@ -353,12 +404,57 @@ public sealed class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowCompactFooterGloss));
             OnPropertyChanged(nameof(FontSize));
             OnPropertyChanged(nameof(PageSize));
+            OnPropertyChanged(nameof(PopupOpacityPercent));
+            OnPropertyChanged(nameof(PopupCornerRadius));
+            OnPropertyChanged(nameof(ActiveSkinDisplayName));
 
             PreviewCandidate.UpdateSamplePreview(_settings);
         }
         finally
         {
             _isSyncing = false;
+        }
+    }
+
+    private void SelectSkin(string? skinId)
+    {
+        var normalized = SkinCatalog.NormalizeSkinId(skinId);
+        if (string.Equals(_settings.SkinId, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _settings.SkinId = normalized;
+        _settings.Theme = normalized switch
+        {
+            SkinCatalog.FluentLightId => ThemePreference.Light,
+            SkinCatalog.FluentDarkId => ThemePreference.Dark,
+            SkinCatalog.SystemSkinId => ThemePreference.System,
+            _ => SkinCatalog.TryGetExplicitSkin(normalized)?.IsDark == true
+                ? ThemePreference.Dark
+                : ThemePreference.Light
+        };
+
+        var explicitSkin = SkinCatalog.TryGetExplicitSkin(normalized);
+        if (explicitSkin is not null)
+        {
+            _settings.PopupOpacity = explicitSkin.DefaultOpacity;
+            _settings.PopupCornerRadius = explicitSkin.DefaultCornerRadius;
+            OnPropertyChanged(nameof(PopupOpacityPercent));
+            OnPropertyChanged(nameof(PopupCornerRadius));
+        }
+
+        UpdateSelectedSkinCard();
+        OnPropertyChanged(nameof(ThemeIndex));
+        OnPropertyChanged(nameof(ActiveSkinDisplayName));
+        NotifySettingsUpdated();
+    }
+
+    private void UpdateSelectedSkinCard()
+    {
+        foreach (var card in SkinCards)
+        {
+            card.IsSelected = string.Equals(card.Id, _settings.SkinId, StringComparison.OrdinalIgnoreCase);
         }
     }
 

@@ -70,7 +70,7 @@ public sealed class ImeCoordinator : IDisposable
         _settings = loadedSettings;
         _settings.Clamp();
 
-        ThemeManager.ApplyTheme(_settings.Theme);
+        ThemeManager.ApplySkin(_settings.SkinId);
 
         if (_startupService.IsEnabled() != _settings.StartWithWindows)
         {
@@ -124,6 +124,7 @@ public sealed class ImeCoordinator : IDisposable
             _trayIcon.ToggleScriptRequested += OnToggleScriptRequested;
             _trayIcon.ToggleDisplayModeRequested += OnToggleDisplayModeRequested;
             _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
+            _trayIcon.SkinSelected += OnSkinSelectedFromTray;
             _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
             _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
             _trayIcon.ExitRequested += _requestShutdown;
@@ -131,7 +132,8 @@ public sealed class ImeCoordinator : IDisposable
                 _inputSession.LanguageMode,
                 _settings.ScriptMode,
                 _settings.DisplayMode,
-                _settings.ChinesePunctuation);
+                _settings.ChinesePunctuation,
+                _settings.SkinId);
 
             if (settingsRecovered)
             {
@@ -499,6 +501,56 @@ public sealed class ImeCoordinator : IDisposable
         ApplyResultFromUi(result, settingsSnapshot);
     }
 
+    private void OnSkinSelectedFromTray(string skinId)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        var normalized = SkinCatalog.NormalizeSkinId(skinId);
+        InputLanguageMode lang;
+        UserSettings settingsSnapshot;
+
+        lock (_sessionLock)
+        {
+            _settings.SkinId = normalized;
+            _settings.Theme = normalized switch
+            {
+                SkinCatalog.FluentLightId => ThemePreference.Light,
+                SkinCatalog.FluentDarkId => ThemePreference.Dark,
+                SkinCatalog.SystemSkinId => ThemePreference.System,
+                _ => SkinCatalog.TryGetExplicitSkin(normalized)?.IsDark == true
+                    ? ThemePreference.Dark
+                    : ThemePreference.Light
+            };
+
+            var explicitSkin = SkinCatalog.TryGetExplicitSkin(normalized);
+            if (explicitSkin is not null)
+            {
+                _settings.PopupOpacity = explicitSkin.DefaultOpacity;
+                _settings.PopupCornerRadius = explicitSkin.DefaultCornerRadius;
+            }
+
+            _settings.Clamp();
+            _inputSession.UpdateSettings(_settings);
+            lang = _inputSession.LanguageMode;
+            settingsSnapshot = _settings.Clone();
+        }
+
+        ThemeManager.ApplySkin(settingsSnapshot.SkinId);
+
+        _trayIcon?.UpdateState(
+            lang,
+            settingsSnapshot.ScriptMode,
+            settingsSnapshot.DisplayMode,
+            settingsSnapshot.ChinesePunctuation,
+            settingsSnapshot.SkinId);
+
+        _settingsViewModel?.SyncFromState(settingsSnapshot, lang);
+        SaveSettingsSafe(settingsSnapshot);
+    }
+
     private void OnSettingsChangedFromWindow(UserSettings updated)
     {
         if (_disposed || _inputSession is null)
@@ -508,12 +560,13 @@ public sealed class ImeCoordinator : IDisposable
 
         InputLanguageMode lang;
         UserSettings settingsSnapshot;
-        bool themeChanged;
+        bool skinChanged;
         bool startupChanged;
 
         lock (_sessionLock)
         {
-            themeChanged = _settings.Theme != updated.Theme;
+            skinChanged = !string.Equals(_settings.SkinId, updated.SkinId, StringComparison.OrdinalIgnoreCase)
+                          || _settings.Theme != updated.Theme;
             startupChanged = _settings.StartWithWindows != updated.StartWithWindows;
 
             // Preserve manual anchor coordinates managed by CandidateWindow dragging.
@@ -527,9 +580,9 @@ public sealed class ImeCoordinator : IDisposable
             settingsSnapshot = _settings.Clone();
         }
 
-        if (themeChanged)
+        if (skinChanged)
         {
-            ThemeManager.ApplyTheme(settingsSnapshot.Theme);
+            ThemeManager.ApplySkin(settingsSnapshot.SkinId);
         }
 
         if (startupChanged)
@@ -546,7 +599,8 @@ public sealed class ImeCoordinator : IDisposable
             lang,
             settingsSnapshot.ScriptMode,
             settingsSnapshot.DisplayMode,
-            settingsSnapshot.ChinesePunctuation);
+            settingsSnapshot.ChinesePunctuation,
+            settingsSnapshot.SkinId);
 
         SaveSettingsSafe(settingsSnapshot);
     }

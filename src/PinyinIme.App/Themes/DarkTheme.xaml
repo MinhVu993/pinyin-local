@@ -14,4 +14,12 @@
     <SolidColorBrush x:Key="ImeBadgeTextBrush" Color="#CBD5E1" />
     <SolidColorBrush x:Key="ImeHoverBgBrush" Color="#252932" />
     <Color x:Key="ImeShadowColor">#80000000</Color>
+    <LinearGradientBrush x:Key="ImePopupBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1E2128" Offset="0" />
+        <GradientStop Color="#181B22" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ImeHeaderBackgroundBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#222630" Offset="0" />
+        <GradientStop Color="#1E2128" Offset="1" />
+    </LinearGradientBrush>
 </ResourceDictionary>

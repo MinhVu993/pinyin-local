@@ -6,10 +6,19 @@ public sealed class UserSettings
     public const int MaxFontSize = 24;
     public const int MinPageSize = 5;
     public const int MaxPageSize = 9;
+    public const double MinPopupOpacity = 0.70;
+    public const double MaxPopupOpacity = 1.00;
+    public const double DefaultPopupOpacity = 0.98;
+    public const int MinPopupCornerRadius = 0;
+    public const int MaxPopupCornerRadius = 24;
+    public const int DefaultPopupCornerRadius = 12;
 
     public ChineseScriptMode ScriptMode { get; set; } = ChineseScriptMode.Simplified;
     public CandidateDisplayMode DisplayMode { get; set; } = CandidateDisplayMode.Learning;
     public ThemePreference Theme { get; set; } = ThemePreference.System;
+    public string SkinId { get; set; } = SkinCatalog.SystemSkinId;
+    public double PopupOpacity { get; set; } = DefaultPopupOpacity;
+    public int PopupCornerRadius { get; set; } = DefaultPopupCornerRadius;
     public bool ChinesePunctuation { get; set; } = true;
     public bool EnableLearning { get; set; } = true;
     public bool ShiftToggleEnabled { get; set; } = true;
@@ -28,6 +37,9 @@ public sealed class UserSettings
         ScriptMode = ScriptMode,
         DisplayMode = DisplayMode,
         Theme = Theme,
+        SkinId = SkinId,
+        PopupOpacity = PopupOpacity,
+        PopupCornerRadius = PopupCornerRadius,
         ChinesePunctuation = ChinesePunctuation,
         EnableLearning = EnableLearning,
         ShiftToggleEnabled = ShiftToggleEnabled,
@@ -46,5 +58,10 @@ public sealed class UserSettings
     {
         FontSize = Math.Clamp(FontSize, MinFontSize, MaxFontSize);
         PageSize = Math.Clamp(PageSize, MinPageSize, MaxPageSize);
+        SkinId = SkinCatalog.NormalizeSkinId(SkinId);
+        PopupOpacity = double.IsFinite(PopupOpacity)
+            ? Math.Clamp(PopupOpacity, MinPopupOpacity, MaxPopupOpacity)
+            : DefaultPopupOpacity;
+        PopupCornerRadius = Math.Clamp(PopupCornerRadius, MinPopupCornerRadius, MaxPopupCornerRadius);
     }
 }

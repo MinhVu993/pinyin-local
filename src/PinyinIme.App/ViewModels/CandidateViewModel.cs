@@ -19,6 +19,9 @@ public sealed class CandidateViewModel : ObservableObject
     private bool _showCompactFooterGloss = true;
     private string _selectedCompactGloss = string.Empty;
     private double _fontSize = 16;
+    private double _popupOpacity = UserSettings.DefaultPopupOpacity;
+    private System.Windows.CornerRadius _popupCornerRadius = new(UserSettings.DefaultPopupCornerRadius);
+    private System.Windows.CornerRadius _popupHeaderCornerRadius = new(UserSettings.DefaultPopupCornerRadius, UserSettings.DefaultPopupCornerRadius, 0, 0);
 
     public ObservableCollection<CandidateItemViewModel> Items { get; } = new();
 
@@ -122,6 +125,24 @@ public sealed class CandidateViewModel : ObservableObject
         set => SetProperty(ref _fontSize, value);
     }
 
+    public double PopupOpacity
+    {
+        get => _popupOpacity;
+        set => SetProperty(ref _popupOpacity, value);
+    }
+
+    public System.Windows.CornerRadius PopupCornerRadius
+    {
+        get => _popupCornerRadius;
+        set => SetProperty(ref _popupCornerRadius, value);
+    }
+
+    public System.Windows.CornerRadius PopupHeaderCornerRadius
+    {
+        get => _popupHeaderCornerRadius;
+        set => SetProperty(ref _popupHeaderCornerRadius, value);
+    }
+
     public void UpdateFromResult(InputResult result, UserSettings settings)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -145,6 +166,11 @@ public sealed class CandidateViewModel : ObservableObject
 
         FontSize = settings.FontSize;
         ShowCompactFooterGloss = settings.ShowCompactFooterGloss;
+        PopupOpacity = Math.Clamp(settings.PopupOpacity, UserSettings.MinPopupOpacity, UserSettings.MaxPopupOpacity);
+        var radius = Math.Clamp(settings.PopupCornerRadius, UserSettings.MinPopupCornerRadius, UserSettings.MaxPopupCornerRadius);
+        PopupCornerRadius = new System.Windows.CornerRadius(radius);
+        var innerTopRadius = Math.Max(0, radius - 1);
+        PopupHeaderCornerRadius = new System.Windows.CornerRadius(innerTopRadius, innerTopRadius, 0, 0);
 
         Items.Clear();
         var candidates = result.PageCandidates;

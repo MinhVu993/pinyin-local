@@ -42,6 +42,16 @@ public sealed class SettingsStore
                 return RecoverFromCorruption();
             }
 
+            if (!HasJsonProperty(json, nameof(UserSettings.SkinId)))
+            {
+                settings.SkinId = settings.Theme switch
+                {
+                    ThemePreference.Light => SkinCatalog.FluentLightId,
+                    ThemePreference.Dark => SkinCatalog.FluentDarkId,
+                    _ => SkinCatalog.SystemSkinId
+                };
+            }
+
             Sanitize(settings);
             return (settings, false, null);
         }
@@ -152,5 +162,24 @@ public sealed class SettingsStore
         {
             settings.ManualAnchorY = null;
         }
+    }
+
+    private static bool HasJsonProperty(string json, string propertyName)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        foreach (var prop in doc.RootElement.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -15,6 +15,8 @@ public sealed class TrayIconController : IDisposable
     private readonly ToolStripMenuItem _toggleScriptItem;
     private readonly ToolStripMenuItem _toggleDisplayModeItem;
     private readonly ToolStripMenuItem _togglePunctuationItem;
+    private readonly ToolStripMenuItem _skinMenuRoot;
+    private readonly List<(string SkinId, ToolStripMenuItem Item)> _skinMenuItems = new();
     private readonly ToolStripMenuItem _openSettingsItem;
     private readonly ToolStripMenuItem _restartAsAdminItem;
     private readonly ToolStripMenuItem _exitItem;
@@ -42,6 +44,19 @@ public sealed class TrayIconController : IDisposable
         _togglePunctuationItem = new ToolStripMenuItem("Dấu câu tiếng Trung (Ctrl+.)");
         _togglePunctuationItem.Click += (_, _) => TogglePunctuationRequested?.Invoke();
 
+        _skinMenuRoot = new ToolStripMenuItem("Đổi nhanh Skin");
+        foreach (var choice in SkinCatalog.AllChoices)
+        {
+            var skinId = choice.Id;
+            var label = choice.Id == SkinCatalog.SystemSkinId
+                ? choice.DisplayName
+                : $"{choice.DisplayName} ({choice.Category})";
+            var item = new ToolStripMenuItem(label);
+            item.Click += (_, _) => SkinSelected?.Invoke(skinId);
+            _skinMenuItems.Add((skinId, item));
+            _skinMenuRoot.DropDownItems.Add(item);
+        }
+
         _openSettingsItem = new ToolStripMenuItem("Cài đặt...");
         _boldMenuFont = new Font(_openSettingsItem.Font, FontStyle.Bold);
         _openSettingsItem.Font = _boldMenuFont;
@@ -59,6 +74,7 @@ public sealed class TrayIconController : IDisposable
             _toggleScriptItem,
             _toggleDisplayModeItem,
             _togglePunctuationItem,
+            _skinMenuRoot,
             new ToolStripSeparator(),
             _openSettingsItem,
             _restartAsAdminItem,
@@ -81,6 +97,7 @@ public sealed class TrayIconController : IDisposable
     public event Action? ToggleScriptRequested;
     public event Action? ToggleDisplayModeRequested;
     public event Action? TogglePunctuationRequested;
+    public event Action<string>? SkinSelected;
     public event Action? OpenSettingsRequested;
     public event Action? RestartAsAdminRequested;
     public event Action? ExitRequested;
@@ -89,7 +106,8 @@ public sealed class TrayIconController : IDisposable
         InputLanguageMode lang,
         ChineseScriptMode script,
         CandidateDisplayMode display,
-        bool cnPunct)
+        bool cnPunct,
+        string? skinId = null)
     {
         if (_disposed)
         {
@@ -109,6 +127,15 @@ public sealed class TrayIconController : IDisposable
         _toggleScriptItem.Checked = script == ChineseScriptMode.Traditional;
         _toggleDisplayModeItem.Checked = display == CandidateDisplayMode.Learning;
         _togglePunctuationItem.Checked = cnPunct;
+
+        if (!string.IsNullOrWhiteSpace(skinId))
+        {
+            var normalized = SkinCatalog.NormalizeSkinId(skinId);
+            foreach (var (id, item) in _skinMenuItems)
+            {
+                item.Checked = string.Equals(id, normalized, StringComparison.OrdinalIgnoreCase);
+            }
+        }
     }
 
     public void ShowBalloon(string title, string message, int timeoutMs = 3000)

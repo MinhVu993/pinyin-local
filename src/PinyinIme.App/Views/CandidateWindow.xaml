@@ -15,10 +15,11 @@
         MouseWheel="Window_MouseWheel">
 
     <Grid Margin="10">
-        <Border Background="{DynamicResource ImeSurfaceBrush}"
+        <Border Background="{DynamicResource ImePopupBackgroundBrush}"
                 BorderBrush="{DynamicResource ImeBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="12"
+                CornerRadius="{Binding PopupCornerRadius}"
+                Opacity="{Binding PopupOpacity}"
                 MinWidth="260"
                 MaxWidth="720">
             <Border.Effect>
@@ -32,7 +33,8 @@
             <StackPanel>
                 <!-- Header Bar (Draggable without activating) -->
                 <Border x:Name="HeaderBar"
-                        Background="Transparent"
+                        Background="{DynamicResource ImeHeaderBackgroundBrush}"
+                        CornerRadius="{Binding PopupHeaderCornerRadius}"
                         BorderBrush="{DynamicResource ImeDividerBrush}"
                         BorderThickness="0,0,0,1"
                         Padding="12,8,10,7"
