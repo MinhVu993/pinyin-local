@@ -1,6 +1,7 @@
 <Window x:Class="PinyinIme.App.Views.HandwritingWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/logo.ico"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
