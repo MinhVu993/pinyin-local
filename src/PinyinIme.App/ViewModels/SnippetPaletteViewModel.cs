@@ -36,7 +36,6 @@ public sealed class SnippetPaletteViewModel : ObservableObject
     public const string AllCategory = "Tất cả";
 
     private const int MaxAllCategoryResults = 100;
-    private const int MaxRankedCategoryPool = 200;
     private const int SingleLinePreviewMaxChars = 64;
 
     private readonly ISnippetStore _snippetStore;
@@ -106,6 +105,8 @@ public sealed class SnippetPaletteViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedItem, value))
             {
+                OnPropertyChanged(nameof(HasSelection));
+                OnPropertyChanged(nameof(HasNoSelection));
                 UpdateLivePreview();
                 CommitSelectedCommand.RaiseCanExecuteChanged();
             }
@@ -121,6 +122,10 @@ public sealed class SnippetPaletteViewModel : ObservableObject
     public bool HasItems => Items.Count > 0;
 
     public bool IsEmpty => Items.Count == 0;
+
+    public bool HasSelection => SelectedItem is not null;
+
+    public bool HasNoSelection => SelectedItem is null;
 
     public string ResultCountText => $"{Items.Count} mẫu";
 
@@ -285,24 +290,13 @@ public sealed class SnippetPaletteViewModel : ObservableObject
             return _snippetStore.SearchForCommand(_searchQuery, maxResults: MaxAllCategoryResults);
         }
 
-        var ranked = _snippetStore.SearchForCommand(_searchQuery, maxResults: MaxRankedCategoryPool);
+        var ranked = _snippetStore.SearchForCommand(_searchQuery, maxResults: int.MaxValue);
         var filtered = new List<SnippetEntry>(Math.Min(ranked.Count, MaxAllCategoryResults));
         for (var i = 0; i < ranked.Count && filtered.Count < MaxAllCategoryResults; i++)
         {
             if (string.Equals(ranked[i].Category, _selectedCategory, StringComparison.OrdinalIgnoreCase))
             {
                 filtered.Add(ranked[i]);
-            }
-        }
-
-        if (filtered.Count == 0 && ranked.Count >= MaxRankedCategoryPool)
-        {
-            var fallback = _snippetStore.GetAll(
-                category: _selectedCategory,
-                search: string.IsNullOrWhiteSpace(_searchQuery) ? null : _searchQuery);
-            for (var i = 0; i < fallback.Count && filtered.Count < MaxAllCategoryResults; i++)
-            {
-                filtered.Add(fallback[i]);
             }
         }
 

@@ -58,13 +58,16 @@ public sealed class ImeCoordinator : IDisposable
     private HandwritingWindow? _handwritingWindow;
     private VoiceRecognitionService? _voiceService;
     private VoiceWindow? _voiceWindow;
+    private readonly uint _currentProcessId = (uint)Environment.ProcessId;
     private SnippetPaletteWindow? _snippetPaletteWindow;
     private IntPtr _snippetPaletteHwnd;
     private IntPtr _paletteTargetHwnd;
+    private IntPtr _lastExternalForegroundHwnd;
     private Task? _learningTask;
     private Task? _snippetUseTask;
 
     private long _popupRenderSeq;
+    private long _paletteCommitSeq;
     private bool _uipiHintShown;
     private bool _traditionalWarmupStarted;
     private bool _disposed;
@@ -181,8 +184,15 @@ public sealed class ImeCoordinator : IDisposable
                     "Tệp snippets.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
             }
 
+            var initialFg = Win32Native.GetForegroundWindow();
+            if (IsValidExternalTargetWindow(initialFg))
+            {
+                Volatile.Write(ref _lastExternalForegroundHwnd, initialFg);
+            }
+
             _focusMonitor.SetExcludedWindowHandle(candidateHwnd);
             _focusMonitor.FocusOrOutsideClickLost += OnFocusOrOutsideClickLost;
+            _focusMonitor.ForegroundWindowChanged += OnForegroundWindowChanged;
             _focusMonitor.Start();
 
             _keyboardHook.KeyIntercepted += OnKeyIntercepted;
@@ -392,6 +402,9 @@ public sealed class ImeCoordinator : IDisposable
     }
 
     public void ToggleSnippetPaletteWindow()
+        => ToggleSnippetPaletteWindowInternal(IntPtr.Zero);
+
+    private void ToggleSnippetPaletteWindowInternal(IntPtr capturedForegroundHwnd)
     {
         if (_disposed || _snippetStore is null || _scriptConverter is null || _inputSession is null)
         {
@@ -400,31 +413,25 @@ public sealed class ImeCoordinator : IDisposable
 
         if (!_dispatcher.CheckAccess())
         {
-            _dispatcher.BeginInvoke(ToggleSnippetPaletteWindow);
+            _dispatcher.BeginInvoke(() => ToggleSnippetPaletteWindowInternal(capturedForegroundHwnd));
             return;
         }
 
         if (_snippetPaletteWindow is not null && _snippetPaletteWindow.IsVisible)
         {
-            _snippetPaletteWindow.Hide();
+            DismissSnippetPalette(restoreTargetFocus: true);
             return;
         }
 
-        var fg = Win32Native.GetForegroundWindow();
-        var existingPaletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
-        if (fg != IntPtr.Zero && fg != existingPaletteHwnd)
-        {
-            _paletteTargetHwnd = fg;
-        }
+        Interlocked.Increment(ref _paletteCommitSeq);
+        _paletteTargetHwnd = ResolvePaletteTargetHwnd(capturedForegroundHwnd);
 
         ChineseScriptMode scriptMode;
         lock (_sessionLock)
         {
-            if (_inputSession.IsComposing)
-            {
-                _inputSession.CancelComposition();
-            }
-
+            // Always cancel composition unconditionally so _shiftTapEligible is reset before
+            // the palette takes foreground focus.
+            _inputSession.CancelComposition();
             scriptMode = _settings.ScriptMode;
         }
 
@@ -440,9 +447,38 @@ public sealed class ImeCoordinator : IDisposable
             var hwnd = new WindowInteropHelper(_snippetPaletteWindow).EnsureHandle();
             Volatile.Write(ref _snippetPaletteHwnd, hwnd);
             _snippetPaletteWindow.SnippetCommitted += OnSnippetCommittedFromPalette;
+            _snippetPaletteWindow.DismissRequested += OnSnippetPaletteDismissRequested;
         }
 
-        _snippetPaletteWindow.OpenAndFocus(scriptMode);
+        _snippetPaletteWindow.OpenAndFocus(scriptMode, _paletteTargetHwnd);
+    }
+
+    private void OnSnippetPaletteDismissRequested()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DismissSnippetPalette(restoreTargetFocus: true);
+    }
+
+    private void DismissSnippetPalette(bool restoreTargetFocus)
+    {
+        Interlocked.Increment(ref _paletteCommitSeq);
+
+        if (restoreTargetFocus)
+        {
+            var targetHwnd = _paletteTargetHwnd;
+            if (targetHwnd != IntPtr.Zero && Win32Native.IsWindow(targetHwnd))
+            {
+                // Restore target window focus while SnippetPaletteWindow is still foreground
+                // so Windows allows SetForegroundWindow reliably.
+                Win32Native.SetForegroundWindow(targetHwnd);
+            }
+        }
+
+        _snippetPaletteWindow?.Hide();
     }
 
     private void OnSnippetCommittedFromPalette(SnippetEntry entry, ExpandedSnippet expanded)
@@ -452,14 +488,25 @@ public sealed class ImeCoordinator : IDisposable
             return;
         }
 
-        _snippetPaletteWindow?.Hide();
+        var commitSeq = Interlocked.Increment(ref _paletteCommitSeq);
         EnqueueSnippetUse(entry.Id);
 
         var targetHwnd = _paletteTargetHwnd;
-        _ = RestoreFocusAndCommitSnippetAsync(targetHwnd, expanded);
+        if (targetHwnd != IntPtr.Zero && Win32Native.IsWindow(targetHwnd))
+        {
+            // Restore target window focus BEFORE hiding the palette while our process
+            // still owns foreground rights.
+            Win32Native.SetForegroundWindow(targetHwnd);
+        }
+
+        _snippetPaletteWindow?.Hide();
+        _ = CompleteSnippetCommitAfterFocusAsync(targetHwnd, expanded, commitSeq);
     }
 
-    private async Task RestoreFocusAndCommitSnippetAsync(IntPtr targetHwnd, ExpandedSnippet expanded)
+    private async Task CompleteSnippetCommitAfterFocusAsync(
+        IntPtr targetHwnd,
+        ExpandedSnippet expanded,
+        long commitSeq)
     {
         try
         {
@@ -468,20 +515,27 @@ public sealed class ImeCoordinator : IDisposable
                 return;
             }
 
-            Win32Native.SetForegroundWindow(targetHwnd);
             await Task.Delay(45).ConfigureAwait(false);
 
-            if (_disposed || !Win32Native.IsWindow(targetHwnd))
+            if (_disposed
+                || commitSeq != Volatile.Read(ref _paletteCommitSeq)
+                || !Win32Native.IsWindow(targetHwnd))
             {
                 return;
             }
 
             await _dispatcher.InvokeAsync(() =>
             {
-                if (!_disposed && Win32Native.IsWindow(targetHwnd))
+                var paletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
+                if (_disposed
+                    || commitSeq != Volatile.Read(ref _paletteCommitSeq)
+                    || !Win32Native.IsWindow(targetHwnd)
+                    || (paletteHwnd != IntPtr.Zero && Win32Native.GetForegroundWindow() == paletteHwnd))
                 {
-                    CommitTextToTarget(expanded.Text, expanded.CursorLeftSteps);
+                    return;
                 }
+
+                CommitTextToTarget(expanded.Text, expanded.CursorLeftSteps);
             }, DispatcherPriority.Send);
         }
         catch
@@ -490,24 +544,63 @@ public sealed class ImeCoordinator : IDisposable
         }
     }
 
-    private string GetClipboardTextSafe()
+    private void OnForegroundWindowChanged(IntPtr hwnd)
     {
-        if (!_dispatcher.CheckAccess())
+        if (IsValidExternalTargetWindow(hwnd))
         {
-            return string.Empty;
-        }
-
-        try
-        {
-            return System.Windows.Clipboard.ContainsText()
-                ? System.Windows.Clipboard.GetText()
-                : string.Empty;
-        }
-        catch
-        {
-            return string.Empty;
+            Volatile.Write(ref _lastExternalForegroundHwnd, hwnd);
         }
     }
+
+    private IntPtr ResolvePaletteTargetHwnd(IntPtr preferredForegroundHwnd)
+    {
+        if (IsValidExternalTargetWindow(preferredForegroundHwnd))
+        {
+            return preferredForegroundHwnd;
+        }
+
+        var currentFg = Win32Native.GetForegroundWindow();
+        if (IsValidExternalTargetWindow(currentFg))
+        {
+            return currentFg;
+        }
+
+        var lastExternal = Volatile.Read(ref _lastExternalForegroundHwnd);
+        if (IsValidExternalTargetWindow(lastExternal))
+        {
+            return lastExternal;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private bool IsValidExternalTargetWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !Win32Native.IsWindow(hwnd))
+        {
+            return false;
+        }
+
+        if (Win32Native.GetWindowThreadProcessId(hwnd, out var pid) == 0 || pid == _currentProcessId)
+        {
+            return false;
+        }
+
+        var className = Win32Native.GetWindowClassName(hwnd);
+        if (string.Equals(className, "Shell_TrayWnd", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(className, "Shell_SecondaryTrayWnd", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(className, "NotifyIconOverflowWindow", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(className, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(className, "#32768", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private string GetClipboardTextSafe()
+        => Win32Native.ReadClipboardUnicodeTextNonBlocking(SnippetExpander.MaxClipboardLength * 2 + 64);
 
     private bool OnKeyIntercepted(ImeKeyEvent keyEvent)
     {
@@ -530,13 +623,22 @@ public sealed class ImeCoordinator : IDisposable
 
         if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed && keyEvent.Key == ImeKey.P)
         {
-            _dispatcher.BeginInvoke(ToggleSnippetPaletteWindow);
+            var capturedFg = Win32Native.GetForegroundWindow();
+            _dispatcher.BeginInvoke(() => ToggleSnippetPaletteWindowInternal(capturedFg));
             return true;
         }
 
         var paletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
         if (paletteHwnd != IntPtr.Zero && Win32Native.GetForegroundWindow() == paletteHwnd)
         {
+            if (keyEvent.Key == ImeKey.Shift && !keyEvent.IsKeyDown)
+            {
+                lock (_sessionLock)
+                {
+                    _inputSession.HandleKey(keyEvent);
+                }
+            }
+
             return false;
         }
 
@@ -1119,22 +1221,28 @@ public sealed class ImeCoordinator : IDisposable
         _keyboardHook.Dispose();
 
         _focusMonitor.FocusOrOutsideClickLost -= OnFocusOrOutsideClickLost;
+        _focusMonitor.ForegroundWindowChanged -= OnForegroundWindowChanged;
         _focusMonitor.Dispose();
 
         _learningChannel.Writer.TryComplete();
-        try
-        {
-            _learningTask?.Wait(TimeSpan.FromMilliseconds(1500));
-        }
-        catch
-        {
-            // Ignore shutdown wait timeouts.
-        }
-
         _snippetUseChannel.Writer.TryComplete();
         try
         {
-            _snippetUseTask?.Wait(TimeSpan.FromMilliseconds(1500));
+            var shutdownTasks = new List<Task>(2);
+            if (_learningTask is not null)
+            {
+                shutdownTasks.Add(_learningTask);
+            }
+
+            if (_snippetUseTask is not null)
+            {
+                shutdownTasks.Add(_snippetUseTask);
+            }
+
+            if (shutdownTasks.Count > 0)
+            {
+                Task.WhenAll(shutdownTasks).Wait(TimeSpan.FromMilliseconds(1500));
+            }
         }
         catch
         {
@@ -1144,6 +1252,7 @@ public sealed class ImeCoordinator : IDisposable
         if (_snippetPaletteWindow is not null)
         {
             _snippetPaletteWindow.SnippetCommitted -= OnSnippetCommittedFromPalette;
+            _snippetPaletteWindow.DismissRequested -= OnSnippetPaletteDismissRequested;
             _snippetPaletteWindow.AllowClose = true;
             _snippetPaletteWindow.Close();
             _snippetPaletteWindow = null;

@@ -109,59 +109,64 @@
                     BorderBrush="{DynamicResource ImeDividerBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="12,7">
-                <ItemsControl ItemsSource="{Binding CategoryChips}"
+                <ScrollViewer MaxHeight="58"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
                               Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding Name}"
-                                    Focusable="False"
-                                    Cursor="Hand"
-                                    Margin="0,2,6,2">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="ChipBorder"
-                                                Background="{DynamicResource ImeSurfaceBrush}"
-                                                BorderBrush="{DynamicResource ImeDividerBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="12"
-                                                Padding="10,4"
-                                                SnapsToDevicePixels="True">
-                                            <TextBlock x:Name="ChipText"
-                                                       Text="{Binding Name}"
-                                                       FontFamily="{StaticResource ImeUiFont}"
-                                                       FontSize="12"
-                                                       FontWeight="Medium"
-                                                       Foreground="{DynamicResource ImeSubTextBrush}"
-                                                       VerticalAlignment="Center" />
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
-                                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
-                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
-                                                <Setter TargetName="ChipText" Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding IsSelected}" Value="False" />
-                                                    <Condition Binding="{Binding ElementName=ChipBorder, Path=IsMouseOver}" Value="True" />
-                                                </MultiDataTrigger.Conditions>
-                                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
-                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
-                                            </MultiDataTrigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding CategoryChips}"
+                                  Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding Name}"
+                                        Focusable="False"
+                                        Cursor="Hand"
+                                        Margin="0,2,6,2">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="ChipBorder"
+                                                    Background="{DynamicResource ImeSurfaceBrush}"
+                                                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="12"
+                                                    Padding="10,4"
+                                                    SnapsToDevicePixels="True">
+                                                <TextBlock x:Name="ChipText"
+                                                           Text="{Binding Name}"
+                                                           FontFamily="{StaticResource ImeUiFont}"
+                                                           FontSize="12"
+                                                           FontWeight="Medium"
+                                                           Foreground="{DynamicResource ImeSubTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                    <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                    <Setter TargetName="ChipText" Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSelected}" Value="False" />
+                                                        <Condition Binding="{Binding ElementName=ChipBorder, Path=IsMouseOver}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+                                                </MultiDataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
             </Border>
 
             <!-- Snippet Results List -->
@@ -169,14 +174,19 @@
                 <ListBox x:Name="ResultsListBox"
                          ItemsSource="{Binding Items}"
                          SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                         SelectionChanged="ResultsListBox_SelectionChanged"
                          MaxHeight="225"
                          Background="Transparent"
                          BorderThickness="0"
                          Padding="0"
+                         IsTabStop="False"
+                         KeyboardNavigation.TabNavigation="None"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.CanContentScroll="False"
-                         VirtualizingPanel.IsVirtualizing="False">
+                         ScrollViewer.CanContentScroll="True"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -185,6 +195,7 @@
                             <Setter Property="Background" Value="Transparent" />
                             <Setter Property="BorderThickness" Value="0" />
                             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                            <Setter Property="IsTabStop" Value="False" />
                             <Setter Property="Cursor" Value="Hand" />
                             <EventSetter Event="MouseDoubleClick" Handler="ResultsListBoxItem_MouseDoubleClick" />
                             <EventSetter Event="PreviewMouseLeftButtonUp" Handler="ResultsListBoxItem_PreviewMouseLeftButtonUp" />
@@ -317,14 +328,14 @@
                                   Focusable="False">
                         <Grid>
                             <TextBlock Text="{Binding LivePreviewText}"
-                                       Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}"
+                                       Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}"
                                        FontFamily="{StaticResource ImeHanziFont}"
                                        FontSize="13"
                                        Foreground="{DynamicResource ImeTextBrush}"
                                        TextWrapping="Wrap" />
 
                             <TextBlock Text="Chưa chọn đoạn mẫu."
-                                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
+                                       Visibility="{Binding HasNoSelection, Converter={StaticResource BoolToVisibility}}"
                                        FontFamily="{StaticResource ImeUiFont}"
                                        FontSize="12"
                                        Foreground="{DynamicResource ImeMutedBrush}" />

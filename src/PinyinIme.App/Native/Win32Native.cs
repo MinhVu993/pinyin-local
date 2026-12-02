@@ -40,6 +40,8 @@ public static class Win32Native
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const int MDT_EFFECTIVE_DPI = 0;
 
+    public const uint CF_UNICODETEXT = 13;
+
     public delegate IntPtr LowLevelHookProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     public delegate void WinEventDelegate(
@@ -202,6 +204,124 @@ public static class Win32Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool IsWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern int GetClassName(IntPtr hWnd, [Out] char[] lpClassName, int nMaxCount);
+
+    public static string GetWindowClassName(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero)
+        {
+            return string.Empty;
+        }
+
+        var buffer = new char[64];
+        var length = GetClassName(hWnd, buffer, buffer.Length);
+        return length > 0 ? new string(buffer, 0, length) : string.Empty;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool CloseClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsClipboardFormatAvailable(uint format);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr GetClipboardData(uint uFormat);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr GlobalLock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GlobalUnlock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern nuint GlobalSize(IntPtr hMem);
+
+    public static string ReadClipboardUnicodeTextNonBlocking(int maxChars)
+    {
+        if (maxChars <= 0 || !IsClipboardFormatAvailable(CF_UNICODETEXT))
+        {
+            return string.Empty;
+        }
+
+        if (!OpenClipboard(IntPtr.Zero))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var hData = GetClipboardData(CF_UNICODETEXT);
+            if (hData == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+
+            var ptr = GlobalLock(hData);
+            if (ptr == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                var byteSize = GlobalSize(hData);
+                if (byteSize < sizeof(char))
+                {
+                    return string.Empty;
+                }
+
+                var maxUnitsInBuffer = byteSize / sizeof(char);
+                var scanCap = (int)Math.Min((nuint)maxChars, maxUnitsInBuffer);
+                if (scanCap <= 0)
+                {
+                    return string.Empty;
+                }
+
+                var actualLen = 0;
+                while (actualLen < scanCap && Marshal.ReadInt16(ptr, actualLen * sizeof(char)) != 0)
+                {
+                    actualLen++;
+                }
+
+                if (actualLen == 0)
+                {
+                    return string.Empty;
+                }
+
+                if (actualLen == scanCap
+                    && char.IsHighSurrogate((char)Marshal.ReadInt16(ptr, (actualLen - 1) * sizeof(char))))
+                {
+                    actualLen--;
+                }
+
+                return actualLen > 0 ? Marshal.PtrToStringUni(ptr, actualLen) ?? string.Empty : string.Empty;
+            }
+            finally
+            {
+                GlobalUnlock(hData);
+            }
+        }
+        catch
+        {
+            return string.Empty;
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
+
     [DllImport("user32.dll")]
     public static extern IntPtr SetWinEventHook(
         uint eventMin,
@@ -218,6 +338,9 @@ public static class Win32Native
 
     [DllImport("user32.dll")]
     public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

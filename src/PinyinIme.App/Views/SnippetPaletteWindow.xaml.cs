@@ -33,15 +33,17 @@ public partial class SnippetPaletteWindow : Window
     public SnippetPaletteViewModel ViewModel { get; }
 
     public event Action<SnippetEntry, ExpandedSnippet>? SnippetCommitted;
+    public event Action? DismissRequested;
 
-    public void OpenAndFocus(ChineseScriptMode scriptMode)
+    public void OpenAndFocus(ChineseScriptMode scriptMode, IntPtr targetHwnd = default)
     {
         ViewModel.Refresh(scriptMode, clearQuery: true);
-        PositionOnActiveMonitor();
+        var workArea = GetTargetMonitorWorkAreaDip(targetHwnd);
+        PositionInWorkArea(workArea);
 
         Show();
         UpdateLayout();
-        ClampPositionToActiveMonitor();
+        ClampPositionToWorkArea(workArea);
         Activate();
         ScrollSelectedIntoView();
 
@@ -93,7 +95,14 @@ public partial class SnippetPaletteWindow : Window
         {
             case Key.Escape:
                 e.Handled = true;
-                Hide();
+                if (DismissRequested is not null)
+                {
+                    DismissRequested.Invoke();
+                }
+                else
+                {
+                    Hide();
+                }
                 break;
 
             case Key.Down:
@@ -113,6 +122,11 @@ public partial class SnippetPaletteWindow : Window
                 ViewModel.CommitSelected();
                 break;
         }
+    }
+
+    private void ResultsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ScrollSelectedIntoView();
     }
 
     private void ResultsListBoxItem_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -152,9 +166,8 @@ public partial class SnippetPaletteWindow : Window
         }
     }
 
-    private void PositionOnActiveMonitor()
+    private void PositionInWorkArea(Rect workArea)
     {
-        var workArea = GetActiveMonitorWorkAreaDip();
         var windowWidth = ActualWidth > 0 ? ActualWidth : Width;
         var windowHeight = EstimateWindowHeight(windowWidth);
 
@@ -165,9 +178,8 @@ public partial class SnippetPaletteWindow : Window
         Top = Math.Clamp(top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - windowHeight));
     }
 
-    private void ClampPositionToActiveMonitor()
+    private void ClampPositionToWorkArea(Rect workArea)
     {
-        var workArea = GetActiveMonitorWorkAreaDip();
         var windowWidth = ActualWidth > 0 ? ActualWidth : Width;
         var windowHeight = ActualHeight > 0 ? ActualHeight : EstimateWindowHeight(windowWidth);
 
@@ -189,31 +201,39 @@ public partial class SnippetPaletteWindow : Window
         return ActualHeight > 0 ? Math.Min(ActualHeight, MaxHeight) : 420.0;
     }
 
-    private static Rect GetActiveMonitorWorkAreaDip()
+    private static Rect GetTargetMonitorWorkAreaDip(IntPtr targetHwnd)
     {
-        if (Win32Native.GetCursorPos(out var cursorPt))
+        var hMonitor = IntPtr.Zero;
+        if (targetHwnd != IntPtr.Zero && Win32Native.IsWindow(targetHwnd))
         {
-            var hMonitor = Win32Native.MonitorFromPoint(cursorPt, Win32Native.MONITOR_DEFAULTTONEAREST);
-            if (hMonitor != IntPtr.Zero)
-            {
-                var mi = new Win32Native.MONITORINFO
-                {
-                    cbSize = Marshal.SizeOf<Win32Native.MONITORINFO>()
-                };
+            hMonitor = Win32Native.MonitorFromWindow(targetHwnd, Win32Native.MONITOR_DEFAULTTONEAREST);
+        }
 
-                if (Win32Native.GetMonitorInfo(hMonitor, ref mi))
-                {
-                    var dpi = Win32Native.GetDpiForMonitorSafe(hMonitor);
-                    var scale = dpi / 96.0;
-                    return new Rect(
-                        mi.rcWork.Left / scale,
-                        mi.rcWork.Top / scale,
-                        mi.rcWork.Width / scale,
-                        mi.rcWork.Height / scale);
-                }
+        if (hMonitor == IntPtr.Zero && Win32Native.GetCursorPos(out var cursorPt))
+        {
+            hMonitor = Win32Native.MonitorFromPoint(cursorPt, Win32Native.MONITOR_DEFAULTTONEAREST);
+        }
+
+        if (hMonitor != IntPtr.Zero)
+        {
+            var mi = new Win32Native.MONITORINFO
+            {
+                cbSize = Marshal.SizeOf<Win32Native.MONITORINFO>()
+            };
+
+            if (Win32Native.GetMonitorInfo(hMonitor, ref mi))
+            {
+                var dpi = Win32Native.GetDpiForMonitorSafe(hMonitor);
+                var scale = dpi / 96.0;
+                return new Rect(
+                    mi.rcWork.Left / scale,
+                    mi.rcWork.Top / scale,
+                    mi.rcWork.Width / scale,
+                    mi.rcWork.Height / scale);
             }
         }
 
         return SystemParameters.WorkArea;
     }
 }
+

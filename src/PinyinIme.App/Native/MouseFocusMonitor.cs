@@ -12,6 +12,7 @@ public sealed class MouseFocusMonitor : IDisposable
     private bool _disposed;
 
     public event Action? FocusOrOutsideClickLost;
+    public event Action<IntPtr>? ForegroundWindowChanged;
 
     public MouseFocusMonitor()
     {
@@ -89,6 +90,18 @@ public sealed class MouseFocusMonitor : IDisposable
         if (eventType != Win32Native.EVENT_SYSTEM_FOREGROUND)
         {
             return;
+        }
+
+        if (hwnd != IntPtr.Zero)
+        {
+            try
+            {
+                ForegroundWindowChanged?.Invoke(hwnd);
+            }
+            catch
+            {
+                // Fail open so WinEvent callbacks never crash the app.
+            }
         }
 
         if (hwnd != IntPtr.Zero && hwnd != _excludedHwnd)
