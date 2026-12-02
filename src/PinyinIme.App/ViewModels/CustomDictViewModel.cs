@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
+using PinyinIme.App.Localization;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Storage;
 
@@ -145,6 +146,11 @@ public sealed class CustomDictViewModel : ObservableObject
         }
     }
 
+    public void RefreshLocalization()
+    {
+        StatusMessage = string.Empty;
+    }
+
     private void AddOrUpdate()
     {
         var pinyin = EditPinyin.Trim();
@@ -152,7 +158,7 @@ public sealed class CustomDictViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(pinyin) || string.IsNullOrWhiteSpace(phrase))
         {
-            StatusMessage = "Vui lòng nhập đầy đủ Pinyin và Chữ Hán.";
+            StatusMessage = LocalizationManager.Get("Str_CustomDict_ErrMissingFields");
             return;
         }
 
@@ -176,7 +182,7 @@ public sealed class CustomDictViewModel : ObservableObject
                     Priority: priority);
 
                 _userLexicon.UpdateCustomWord(updated);
-                StatusMessage = $"Đã cập nhật từ \"{phrase}\" ({pinyin}).";
+                StatusMessage = LocalizationManager.Format("Str_CustomDict_MsgUpdated", phrase, pinyin);
             }
             else
             {
@@ -189,7 +195,7 @@ public sealed class CustomDictViewModel : ObservableObject
                     Priority: priority);
 
                 _userLexicon.AddCustomWord(created);
-                StatusMessage = $"Đã thêm từ \"{phrase}\" ({pinyin}).";
+                StatusMessage = LocalizationManager.Format("Str_CustomDict_MsgAdded", phrase, pinyin);
             }
 
             ClearFormFields();
@@ -198,7 +204,7 @@ public sealed class CustomDictViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không thể lưu từ: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_ErrSave", ex.Message);
         }
     }
 
@@ -215,19 +221,19 @@ public sealed class CustomDictViewModel : ObservableObject
             _userLexicon.DeleteCustomWord(target.Id);
             ClearFormFields();
             ReloadWords();
-            StatusMessage = $"Đã xóa từ \"{target.Phrase}\".";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_MsgDeleted", target.Phrase);
             LexiconChanged?.Invoke();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không thể xóa từ: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_ErrDelete", ex.Message);
         }
     }
 
     private void ClearForm()
     {
         ClearFormFields();
-        StatusMessage = "Đã xóa trắng biểu mẫu.";
+        StatusMessage = LocalizationManager.Get("Str_CustomDict_MsgFormCleared");
     }
 
     private void ClearFormFields()
@@ -244,8 +250,8 @@ public sealed class CustomDictViewModel : ObservableObject
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Nhập từ điển cá nhân từ CSV (UTF-8)",
-            Filter = "Tệp CSV (*.csv)|*.csv|Tất cả tệp (*.*)|*.*",
+            Title = LocalizationManager.Get("Str_CustomDict_ImportDialogTitle"),
+            Filter = LocalizationManager.Get("Str_CustomDict_CsvFilter"),
             CheckFileExists = true
         };
 
@@ -259,12 +265,12 @@ public sealed class CustomDictViewModel : ObservableObject
             var csvContent = File.ReadAllText(dialog.FileName, Encoding.UTF8);
             var imported = _userLexicon.ImportCustomWordsCsv(csvContent);
             ReloadWords();
-            StatusMessage = $"Đã nhập {imported} từ từ \"{Path.GetFileName(dialog.FileName)}\".";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_MsgImported", imported, Path.GetFileName(dialog.FileName));
             LexiconChanged?.Invoke();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Lỗi nhập CSV: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_ErrImport", ex.Message);
         }
     }
 
@@ -272,8 +278,8 @@ public sealed class CustomDictViewModel : ObservableObject
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Xuất từ điển cá nhân ra CSV (UTF-8)",
-            Filter = "Tệp CSV (*.csv)|*.csv|Tất cả tệp (*.*)|*.*",
+            Title = LocalizationManager.Get("Str_CustomDict_ExportDialogTitle"),
+            Filter = LocalizationManager.Get("Str_CustomDict_CsvFilter"),
             FileName = "pinyin_viet_custom_words.csv",
             DefaultExt = ".csv"
         };
@@ -288,19 +294,19 @@ public sealed class CustomDictViewModel : ObservableObject
             var totalCount = _userLexicon.GetAllCustomWords().Count;
             var csvContent = _userLexicon.ExportCustomWordsCsv();
             File.WriteAllText(dialog.FileName, csvContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            StatusMessage = $"Đã xuất {totalCount} từ ra \"{Path.GetFileName(dialog.FileName)}\".";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_MsgExported", totalCount, Path.GetFileName(dialog.FileName));
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Lỗi xuất CSV: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_ErrExport", ex.Message);
         }
     }
 
     private void ClearLearningHistory()
     {
         var confirm = System.Windows.MessageBox.Show(
-            "Bạn có chắc muốn xóa toàn bộ lịch sử tần suất từ đã học?\n(Các từ trong Từ điển cá nhân vẫn được giữ nguyên.)",
-            "Xóa lịch sử học — Pinyin Việt",
+            LocalizationManager.Get("Str_CustomDict_ClearHistoryConfirmMsg"),
+            LocalizationManager.Get("Str_CustomDict_ClearHistoryConfirmTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
@@ -312,12 +318,12 @@ public sealed class CustomDictViewModel : ObservableObject
         try
         {
             _userLexicon.ClearHistory();
-            StatusMessage = "Đã xóa toàn bộ lịch sử học từ hay dùng.";
+            StatusMessage = LocalizationManager.Get("Str_CustomDict_MsgHistoryCleared");
             LexiconChanged?.Invoke();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không thể xóa lịch sử học: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_CustomDict_ErrClearHistory", ex.Message);
         }
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using PinyinIme.App.Localization;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Storage;
 using PinyinIme.Core.Text;
@@ -10,10 +11,23 @@ namespace PinyinIme.App.ViewModels;
 
 public sealed class SnippetsViewModel : ObservableObject
 {
-    public const string AllCategory = "Tất cả";
-
-    private const string EmptyPreviewPlaceholder = "Nhập nội dung bên trên để xem trước kết quả bung biến...";
     private const int SingleLinePreviewMaxChars = 56;
+
+    private static string AllCategoryLabel => LocalizationManager.Get("Str_Common_All");
+
+    private static bool IsAllCategory(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        var trimmed = value.Trim();
+        return string.Equals(trimmed, AllCategoryLabel, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "Tất cả", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "All", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "全部", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static readonly string[] DefaultEditableCategories =
     [
@@ -29,12 +43,13 @@ public sealed class SnippetsViewModel : ObservableObject
 
     private SnippetListItem? _selectedSnippet;
     private string _searchQuery = string.Empty;
-    private string _selectedFilterCategory = AllCategory;
+    private string _selectedFilterCategory;
+    private bool _isAllCategorySelected = true;
     private string _editTrigger = string.Empty;
     private string _editTitle = string.Empty;
     private string _editCategory = SnippetEntry.DefaultCategory;
     private string _editContent = string.Empty;
-    private string _livePreviewText = EmptyPreviewPlaceholder;
+    private string _livePreviewText;
     private string _statusMessage = string.Empty;
     private ChineseScriptMode _lastPreviewScriptMode;
     private bool _isReloading;
@@ -47,6 +62,9 @@ public sealed class SnippetsViewModel : ObservableObject
         _snippetStore = snippetStore ?? throw new ArgumentNullException(nameof(snippetStore));
         _scriptConverter = scriptConverter ?? throw new ArgumentNullException(nameof(scriptConverter));
         _getScriptMode = getScriptMode ?? throw new ArgumentNullException(nameof(getScriptMode));
+
+        _selectedFilterCategory = AllCategoryLabel;
+        _livePreviewText = LocalizationManager.Get("Str_Snippets_PreviewEmpty");
 
         SaveCommand = new RelayCommand(Save);
         DeleteSelectedCommand = new RelayCommand(DeleteSelected, () => SelectedSnippet is not null);
@@ -100,7 +118,9 @@ public sealed class SnippetsViewModel : ObservableObject
 
     public bool IsEditingExisting => SelectedSnippet is not null;
 
-    public string SaveButtonText => IsEditingExisting ? "Cập nhật mẫu" : "Lưu mẫu mới";
+    public string SaveButtonText => IsEditingExisting
+        ? LocalizationManager.Get("Str_Snippets_BtnUpdate")
+        : LocalizationManager.Get("Str_Snippets_BtnSaveNew");
 
     public string SearchQuery
     {
@@ -125,9 +145,11 @@ public sealed class SnippetsViewModel : ObservableObject
                 return;
             }
 
-            var normalized = string.IsNullOrWhiteSpace(value) ? AllCategory : value.Trim();
-            if (SetProperty(ref _selectedFilterCategory, normalized))
+            var isAll = IsAllCategory(value);
+            var normalized = isAll ? AllCategoryLabel : value!.Trim();
+            if (SetProperty(ref _selectedFilterCategory, normalized) || _isAllCategorySelected != isAll)
             {
+                _isAllCategorySelected = isAll;
                 ReloadSnippets(preserveFormEdits: true);
             }
         }
@@ -184,9 +206,44 @@ public sealed class SnippetsViewModel : ObservableObject
         set => SetProperty(ref _statusMessage, value ?? string.Empty);
     }
 
-    public string SnippetCountText => $"{Snippets.Count} đoạn mẫu";
+    public string SnippetCountText => LocalizationManager.Format("Str_Snippets_CountFormat", Snippets.Count);
 
     public string JsonFilePath => _snippetStore.FilePath;
+
+    public void RefreshLocalization()
+    {
+        var allLabel = AllCategoryLabel;
+        _isReloading = true;
+        try
+        {
+            if (FilterCategories.Count > 0)
+            {
+                if (!string.Equals(FilterCategories[0], allLabel, StringComparison.Ordinal))
+                {
+                    FilterCategories[0] = allLabel;
+                }
+            }
+            else
+            {
+                FilterCategories.Add(allLabel);
+            }
+
+            if (_isAllCategorySelected)
+            {
+                _selectedFilterCategory = allLabel;
+            }
+        }
+        finally
+        {
+            _isReloading = false;
+        }
+
+        OnPropertyChanged(nameof(SelectedFilterCategory));
+        OnPropertyChanged(nameof(SaveButtonText));
+        OnPropertyChanged(nameof(SnippetCountText));
+        StatusMessage = string.Empty;
+        UpdateLivePreview(_getScriptMode());
+    }
 
     public void ReloadSnippets(bool preserveFormEdits = false)
     {
@@ -273,14 +330,15 @@ public sealed class SnippetsViewModel : ObservableObject
 
     private (bool FilterChanged, bool EditableChanged) ReloadCategories()
     {
+        var allLabel = AllCategoryLabel;
         var storeCategories = _snippetStore.GetCategories();
 
-        var nextFilter = new List<string>(storeCategories.Count + 1) { AllCategory };
-        var seenFilter = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { AllCategory };
+        var nextFilter = new List<string>(storeCategories.Count + 1) { allLabel };
+        var seenFilter = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { allLabel };
         for (var i = 0; i < storeCategories.Count; i++)
         {
             var category = storeCategories[i];
-            if (!string.IsNullOrWhiteSpace(category) && seenFilter.Add(category))
+            if (!string.IsNullOrWhiteSpace(category) && !IsAllCategory(category) && seenFilter.Add(category))
             {
                 nextFilter.Add(category);
             }
@@ -288,13 +346,23 @@ public sealed class SnippetsViewModel : ObservableObject
 
         var filterChanged = SyncCollectionIfDifferent(FilterCategories, nextFilter);
 
-        var matchedFilter = AllCategory;
-        for (var i = 0; i < FilterCategories.Count; i++)
+        var matchedFilter = allLabel;
+        if (!_isAllCategorySelected)
         {
-            if (string.Equals(FilterCategories[i], _selectedFilterCategory, StringComparison.OrdinalIgnoreCase))
+            var found = false;
+            for (var i = 0; i < FilterCategories.Count; i++)
             {
-                matchedFilter = FilterCategories[i];
-                break;
+                if (string.Equals(FilterCategories[i], _selectedFilterCategory, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedFilter = FilterCategories[i];
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                _isAllCategorySelected = true;
             }
         }
 
@@ -320,7 +388,7 @@ public sealed class SnippetsViewModel : ObservableObject
         {
             var cat = storeCategories[i];
             if (!string.IsNullOrWhiteSpace(cat)
-                && !string.Equals(cat, AllCategory, StringComparison.OrdinalIgnoreCase)
+                && !IsAllCategory(cat)
                 && seenEditable.Add(cat))
             {
                 nextEditable.Add(cat);
@@ -362,8 +430,7 @@ public sealed class SnippetsViewModel : ObservableObject
 
     private IReadOnlyList<SnippetEntry> QueryMatchingEntries()
     {
-        var isAll = string.IsNullOrWhiteSpace(_selectedFilterCategory)
-            || string.Equals(_selectedFilterCategory, AllCategory, StringComparison.OrdinalIgnoreCase);
+        var isAll = _isAllCategorySelected || IsAllCategory(_selectedFilterCategory);
 
         if (string.IsNullOrWhiteSpace(_searchQuery))
         {
@@ -393,31 +460,30 @@ public sealed class SnippetsViewModel : ObservableObject
         var normalizedTrigger = JsonSnippetStore.NormalizeTrigger(EditTrigger);
         if (normalizedTrigger.Length == 0)
         {
-            StatusMessage = "Mã tắt chỉ gồm chữ cái a–z, số 0–9, '-' hoặc '_' (1–32 ký tự).";
+            StatusMessage = LocalizationManager.Get("Str_Snippets_ErrInvalidTrigger");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(EditTitle))
         {
-            StatusMessage = "Vui lòng nhập Tiêu đề cho đoạn mẫu.";
+            StatusMessage = LocalizationManager.Get("Str_Snippets_ErrMissingTitle");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(EditContent))
         {
-            StatusMessage = "Vui lòng nhập Nội dung đoạn mẫu.";
+            StatusMessage = LocalizationManager.Get("Str_Snippets_ErrMissingContent");
             return;
         }
 
         if (SelectedSnippet is null && _snippetStore.GetByTrigger(normalizedTrigger) is not null)
         {
-            StatusMessage = $"Mã tắt /{normalizedTrigger} đã tồn tại. Hãy chọn mã tắt khác hoặc chọn mẫu đó trong danh sách để cập nhật.";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrDuplicateTrigger", normalizedTrigger);
             return;
         }
 
         var trimmedCategory = EditCategory.Trim();
-        var category = string.IsNullOrWhiteSpace(trimmedCategory)
-            || string.Equals(trimmedCategory, AllCategory, StringComparison.OrdinalIgnoreCase)
+        var category = IsAllCategory(trimmedCategory)
             ? SnippetEntry.DefaultCategory
             : trimmedCategory;
 
@@ -431,10 +497,11 @@ public sealed class SnippetsViewModel : ObservableObject
                 Category: category,
                 UseCount: SelectedSnippet?.Entry.UseCount ?? 0));
 
-            if (!string.Equals(_selectedFilterCategory, AllCategory, StringComparison.OrdinalIgnoreCase)
+            if (!_isAllCategorySelected
                 && !string.Equals(_selectedFilterCategory, saved.Category, StringComparison.OrdinalIgnoreCase))
             {
-                _selectedFilterCategory = AllCategory;
+                _isAllCategorySelected = true;
+                _selectedFilterCategory = AllCategoryLabel;
                 OnPropertyChanged(nameof(SelectedFilterCategory));
             }
 
@@ -446,20 +513,20 @@ public sealed class SnippetsViewModel : ObservableObject
                 ReloadSnippetsCore(targetSelectId: saved.Id, preserveFormEdits: false);
             }
 
-            StatusMessage = $"Đã lưu đoạn mẫu /{saved.Trigger}.";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_MsgSaved", saved.Trigger);
             SnippetsChanged?.Invoke();
         }
         catch (InvalidOperationException)
         {
-            StatusMessage = $"Mã tắt /{normalizedTrigger} đã được dùng bởi đoạn mẫu khác. Vui lòng chọn mã tắt khác.";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrTriggerInUse", normalizedTrigger);
         }
         catch (ArgumentException ex)
         {
-            StatusMessage = $"Dữ liệu đoạn mẫu chưa hợp lệ: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrInvalidData", ex.Message);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không thể lưu đoạn mẫu: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrSave", ex.Message);
         }
     }
 
@@ -477,8 +544,8 @@ public sealed class SnippetsViewModel : ObservableObject
             ClearFormFields();
             ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
             StatusMessage = deleted
-                ? $"Đã xóa đoạn mẫu /{target.Entry.Trigger}."
-                : $"Đoạn mẫu /{target.Entry.Trigger} không còn tồn tại.";
+                ? LocalizationManager.Format("Str_Snippets_MsgDeleted", target.Entry.Trigger)
+                : LocalizationManager.Format("Str_Snippets_MsgNotFound", target.Entry.Trigger);
             if (deleted)
             {
                 SnippetsChanged?.Invoke();
@@ -486,14 +553,14 @@ public sealed class SnippetsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không thể xóa đoạn mẫu: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrDelete", ex.Message);
         }
     }
 
     private void NewSnippet()
     {
         ClearFormFields();
-        StatusMessage = "Đang soạn đoạn mẫu mới.";
+        StatusMessage = LocalizationManager.Get("Str_Snippets_MsgComposingNew");
     }
 
     private void ClearFormFields()
@@ -529,8 +596,8 @@ public sealed class SnippetsViewModel : ObservableObject
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Nhập kho đoạn mẫu (JSON hoặc CSV)",
-            Filter = "Kho đoạn mẫu (*.json;*.csv)|*.json;*.csv|Tệp JSON (*.json)|*.json|Tệp CSV (*.csv)|*.csv|Tất cả tệp (*.*)|*.*",
+            Title = LocalizationManager.Get("Str_Snippets_ImportDialogTitle"),
+            Filter = LocalizationManager.Get("Str_Snippets_ImportFilter"),
             CheckFileExists = true
         };
 
@@ -550,17 +617,17 @@ public sealed class SnippetsViewModel : ObservableObject
             if (importedCount > 0)
             {
                 ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
-                StatusMessage = $"Đã nhập {importedCount} đoạn mẫu từ \"{Path.GetFileName(dialog.FileName)}\".";
+                StatusMessage = LocalizationManager.Format("Str_Snippets_MsgImported", importedCount, Path.GetFileName(dialog.FileName));
                 SnippetsChanged?.Invoke();
             }
             else
             {
-                StatusMessage = $"Không tìm thấy đoạn mẫu hợp lệ nào trong \"{Path.GetFileName(dialog.FileName)}\".";
+                StatusMessage = LocalizationManager.Format("Str_Snippets_MsgImportEmpty", Path.GetFileName(dialog.FileName));
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Lỗi nhập đoạn mẫu: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrImport", ex.Message);
         }
     }
 
@@ -568,8 +635,8 @@ public sealed class SnippetsViewModel : ObservableObject
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Xuất kho đoạn mẫu (JSON hoặc CSV)",
-            Filter = "Tệp JSON (*.json)|*.json|Tệp CSV (*.csv)|*.csv",
+            Title = LocalizationManager.Get("Str_Snippets_ExportDialogTitle"),
+            Filter = LocalizationManager.Get("Str_Snippets_ExportFilter"),
             FileName = "pinyin_viet_snippets.json",
             DefaultExt = ".json"
         };
@@ -596,11 +663,11 @@ public sealed class SnippetsViewModel : ObservableObject
                 File.WriteAllText(dialog.FileName, jsonContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             }
 
-            StatusMessage = $"Đã xuất {totalCount} đoạn mẫu ra \"{Path.GetFileName(dialog.FileName)}\".";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_MsgExported", totalCount, Path.GetFileName(dialog.FileName));
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Lỗi xuất đoạn mẫu: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrExport", ex.Message);
         }
     }
 
@@ -611,7 +678,7 @@ public sealed class SnippetsViewModel : ObservableObject
             var path = _snippetStore.FilePath;
             if (string.IsNullOrWhiteSpace(path))
             {
-                StatusMessage = "Không xác định được đường dẫn tệp snippets.json.";
+                StatusMessage = LocalizationManager.Get("Str_Snippets_ErrNoJsonPath");
                 return;
             }
 
@@ -631,11 +698,11 @@ public sealed class SnippetsViewModel : ObservableObject
                 FileName = path,
                 UseShellExecute = true
             });
-            StatusMessage = $"Đã mở \"{path}\".";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_MsgOpenedJson", path);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không thể mở tệp snippets.json: {ex.Message}";
+            StatusMessage = LocalizationManager.Format("Str_Snippets_ErrOpenJson", ex.Message);
         }
     }
 
@@ -643,7 +710,7 @@ public sealed class SnippetsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(EditContent))
         {
-            LivePreviewText = EmptyPreviewPlaceholder;
+            LivePreviewText = LocalizationManager.Get("Str_Snippets_PreviewEmpty");
             return;
         }
 
@@ -652,7 +719,7 @@ public sealed class SnippetsViewModel : ObservableObject
             DateTimeOffset.Now,
             scriptMode,
             _scriptConverter,
-            clipboardProvider: static () => "[Clipboard]");
+            clipboardProvider: static () => LocalizationManager.Get("Str_Common_ClipboardPlaceholder"));
     }
 
     private string BuildSingleLinePreview(string content, ChineseScriptMode scriptMode)

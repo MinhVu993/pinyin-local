@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using PinyinIme.App.Localization;
 using PinyinIme.App.Services;
 using PinyinIme.Core.Models;
 
@@ -6,13 +7,15 @@ namespace PinyinIme.App.ViewModels;
 
 public sealed class SkinCardViewModel : ObservableObject
 {
+    private readonly string _rawDisplayName;
+    private readonly string _rawCategory;
     private bool _isSelected;
 
     public SkinCardViewModel(SkinChoice choice, bool isSelected)
     {
         Id = choice.Id;
-        DisplayName = choice.DisplayName;
-        Category = choice.Category;
+        _rawDisplayName = choice.DisplayName;
+        _rawCategory = choice.Category;
         _isSelected = isSelected;
 
         var explicitSkin = SkinCatalog.TryGetExplicitSkin(choice.Id);
@@ -52,8 +55,8 @@ public sealed class SkinCardViewModel : ObservableObject
     }
 
     public string Id { get; }
-    public string DisplayName { get; }
-    public string Category { get; }
+    public string DisplayName => LocalizationManager.GetSkinDisplayName(Id, _rawDisplayName);
+    public string Category => LocalizationManager.GetSkinCategory(_rawCategory);
     public System.Windows.Media.Brush SwatchBgBrush { get; }
     public System.Windows.Media.Brush SwatchHeaderBrush { get; }
     public System.Windows.Media.Brush SwatchAccentBrush { get; }
@@ -64,6 +67,12 @@ public sealed class SkinCardViewModel : ObservableObject
     {
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
+    }
+
+    public void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(Category));
     }
 }
 

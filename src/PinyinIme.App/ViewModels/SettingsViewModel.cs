@@ -1,3 +1,4 @@
+using PinyinIme.App.Localization;
 using PinyinIme.App.Services;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Storage;
@@ -5,7 +6,7 @@ using PinyinIme.Core.Text;
 
 namespace PinyinIme.App.ViewModels;
 
-public sealed class SettingsViewModel : ObservableObject
+public sealed class SettingsViewModel : ObservableObject, IDisposable
 {
     private UserSettings _settings;
     private InputLanguageMode _languageMode;
@@ -36,9 +37,6 @@ public sealed class SettingsViewModel : ObservableObject
         PreviewCandidate.UpdateSamplePreview(_settings);
 
         IsRunningAsAdmin = AdminElevationHelper.IsRunningAsAdministrator();
-        AdminStatusText = IsRunningAsAdmin
-            ? "Đang chạy với quyền Administrator (hỗ trợ gõ trong mọi cửa sổ hệ thống)."
-            : "Đang chạy ở quyền người dùng thường. Nếu cần gõ vào cửa sổ Admin (Task Manager, Terminal quyền cao), hãy khởi động lại với quyền Administrator.";
 
         SelectTabCommand = new RelayCommand<object>(SelectTab);
         SelectSkinCommand = new RelayCommand<string>(SelectSkin);
@@ -52,6 +50,13 @@ public sealed class SettingsViewModel : ObservableObject
         SkinCards = SkinCatalog.AllChoices
             .Select(c => new SkinCardViewModel(c, string.Equals(c.Id, _settings.SkinId, StringComparison.OrdinalIgnoreCase)))
             .ToList();
+
+        LocalizationManager.LanguageChanged += OnLanguageChanged;
+    }
+
+    public void Dispose()
+    {
+        LocalizationManager.LanguageChanged -= OnLanguageChanged;
     }
 
     public event Action<UserSettings>? SettingsChanged;
@@ -83,7 +88,36 @@ public sealed class SettingsViewModel : ObservableObject
 
     public bool IsRunningAsAdmin { get; }
 
-    public string AdminStatusText { get; }
+    public string AdminStatusText => IsRunningAsAdmin
+        ? LocalizationManager.Get("Str_General_AdminRunning")
+        : LocalizationManager.Get("Str_General_AdminStandard");
+
+    public int UiLanguageIndex
+    {
+        get => _settings.UiLanguage switch
+        {
+            UiLanguage.English => 1,
+            UiLanguage.Chinese => 2,
+            _ => 0
+        };
+        set
+        {
+            var lang = value switch
+            {
+                1 => UiLanguage.English,
+                2 => UiLanguage.Chinese,
+                _ => UiLanguage.Vietnamese
+            };
+
+            if (_settings.UiLanguage != lang)
+            {
+                _settings.UiLanguage = lang;
+                OnPropertyChanged();
+                LocalizationManager.ApplyLanguage(lang);
+                NotifySettingsUpdated();
+            }
+        }
+    }
 
     public int SelectedTabIndex
     {
@@ -112,9 +146,9 @@ public sealed class SettingsViewModel : ObservableObject
 
     public string StatusText => _languageMode == InputLanguageMode.Chinese
         ? (_settings.ScriptMode == ChineseScriptMode.Traditional
-            ? "Đang bật: Trung (繁)"
-            : "Đang bật: Trung (简)")
-        : "Tiếng Anh (EN)";
+            ? LocalizationManager.Get("Str_Status_ChineseTraditional")
+            : LocalizationManager.Get("Str_Status_ChineseSimplified"))
+        : LocalizationManager.Get("Str_Status_English");
 
     public bool IsSimplified
     {
@@ -399,7 +433,14 @@ public sealed class SettingsViewModel : ObservableObject
         {
             var choice = SkinCatalog.AllChoices.FirstOrDefault(
                 c => string.Equals(c.Id, _settings.SkinId, StringComparison.OrdinalIgnoreCase));
-            return choice is not null ? $"{choice.DisplayName} ({choice.Category})" : "Theo Windows";
+            if (choice is null)
+            {
+                return LocalizationManager.GetSkinDisplayName(SkinCatalog.SystemSkinId, "Theo Windows");
+            }
+
+            var displayName = LocalizationManager.GetSkinDisplayName(choice.Id, choice.DisplayName);
+            var category = LocalizationManager.GetSkinCategory(choice.Category);
+            return $"{displayName} ({category})";
         }
     }
 
@@ -459,6 +500,7 @@ public sealed class SettingsViewModel : ObservableObject
 
             OnPropertyChanged(nameof(IsChineseActive));
             OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(UiLanguageIndex));
             OnPropertyChanged(nameof(IsSimplified));
             OnPropertyChanged(nameof(IsTraditional));
             OnPropertyChanged(nameof(ChinesePunctuation));
@@ -499,6 +541,27 @@ public sealed class SettingsViewModel : ObservableObject
         {
             _isSyncing = false;
         }
+    }
+
+    public void RefreshLocalizedStrings()
+    {
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(AdminStatusText));
+        OnPropertyChanged(nameof(ActiveSkinDisplayName));
+
+        for (var i = 0; i < SkinCards.Count; i++)
+        {
+            SkinCards[i].RefreshLocalization();
+        }
+
+        PreviewCandidate.UpdateSamplePreview(_settings);
+        CustomDict.RefreshLocalization();
+        Snippets?.RefreshLocalization();
+    }
+
+    private void OnLanguageChanged(UiLanguage _)
+    {
+        RefreshLocalizedStrings();
     }
 
     private void SelectSkin(string? skinId)
