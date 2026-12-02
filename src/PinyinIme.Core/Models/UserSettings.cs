@@ -12,6 +12,7 @@ public sealed class UserSettings
     public const int MinPopupCornerRadius = 0;
     public const int MaxPopupCornerRadius = 24;
     public const int DefaultPopupCornerRadius = 12;
+    public const int MaxRecentSymbols = 24;
 
     public ChineseScriptMode ScriptMode { get; set; } = ChineseScriptMode.Simplified;
     public CandidateDisplayMode DisplayMode { get; set; } = CandidateDisplayMode.Learning;
@@ -24,6 +25,9 @@ public sealed class UserSettings
     public double PopupOpacity { get; set; } = DefaultPopupOpacity;
     public int PopupCornerRadius { get; set; } = DefaultPopupCornerRadius;
     public bool ChinesePunctuation { get; set; } = true;
+    public bool AutoPairPunctuation { get; set; } = false;
+    public bool SnippetsInEnglishMode { get; set; } = false;
+    public List<string> RecentSymbols { get; set; } = new();
     public bool EnableLearning { get; set; } = true;
     public bool ShiftToggleEnabled { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
@@ -49,6 +53,9 @@ public sealed class UserSettings
         PopupOpacity = PopupOpacity,
         PopupCornerRadius = PopupCornerRadius,
         ChinesePunctuation = ChinesePunctuation,
+        AutoPairPunctuation = AutoPairPunctuation,
+        SnippetsInEnglishMode = SnippetsInEnglishMode,
+        RecentSymbols = RecentSymbols is null ? new List<string>() : new List<string>(RecentSymbols),
         EnableLearning = EnableLearning,
         ShiftToggleEnabled = ShiftToggleEnabled,
         StartWithWindows = StartWithWindows,
@@ -82,5 +89,33 @@ public sealed class UserSettings
         }
 
         Fuzzy ??= new FuzzyPinyinSettings();
+
+        if (RecentSymbols is null)
+        {
+            RecentSymbols = new List<string>();
+        }
+        else
+        {
+            var normalized = new List<string>(Math.Min(RecentSymbols.Count, MaxRecentSymbols));
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var symbol in RecentSymbols)
+            {
+                if (string.IsNullOrWhiteSpace(symbol))
+                {
+                    continue;
+                }
+
+                if (seen.Add(symbol))
+                {
+                    normalized.Add(symbol);
+                    if (normalized.Count >= MaxRecentSymbols)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            RecentSymbols = normalized;
+        }
     }
 }

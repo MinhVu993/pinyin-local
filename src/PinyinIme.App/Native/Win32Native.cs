@@ -23,6 +23,9 @@ public static class Win32Native
     public const uint KEYEVENTF_UNICODE = 0x0004;
     public const uint INPUT_KEYBOARD = 1;
 
+    public const ushort VK_RETURN = 0x0D;
+    public const ushort VK_LEFT = 0x25;
+
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_NOACTIVATE = 0x08000000;
     public const int WS_EX_TOOLWINDOW = 0x00000080;

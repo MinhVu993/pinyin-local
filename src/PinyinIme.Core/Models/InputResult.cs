@@ -15,13 +15,15 @@ public sealed record InputResult(
     ChineseScriptMode ScriptMode,
     CandidateDisplayMode DisplayMode,
     bool ChinesePunctuation,
-    IReadOnlyList<(string Phrase, string PinyinPlain)>? LearnedItems = null)
+    IReadOnlyList<(string Phrase, string PinyinPlain)>? LearnedItems = null,
+    int CursorLeftSteps = 0)
 {
     public static InputResult PassThrough(
         InputLanguageMode lang,
         ChineseScriptMode script,
         CandidateDisplayMode display,
-        bool cnPunct) =>
+        bool cnPunct,
+        int cursorLeftSteps = 0) =>
         new(
             Handled: false,
             CommitText: null,
@@ -37,5 +39,6 @@ public sealed record InputResult(
             ScriptMode: script,
             DisplayMode: display,
             ChinesePunctuation: cnPunct,
-            LearnedItems: null);
+            LearnedItems: null,
+            CursorLeftSteps: cursorLeftSteps);
 }

@@ -47,7 +47,8 @@ public enum MatchKind
     ViterbiSentence,
     ExactAbbreviation,
     Prefix,
-    SingleChar
+    SingleChar,
+    Utility
 }
 
 public enum ImeKey
