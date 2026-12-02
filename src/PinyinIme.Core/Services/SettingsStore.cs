@@ -153,6 +153,11 @@ public sealed class SettingsStore
             settings.Theme = ThemePreference.System;
         }
 
+        if (!Enum.IsDefined(settings.UiLanguage))
+        {
+            settings.UiLanguage = UiLanguage.Vietnamese;
+        }
+
         if (settings.ManualAnchorX.HasValue && !double.IsFinite(settings.ManualAnchorX.Value))
         {
             settings.ManualAnchorX = null;

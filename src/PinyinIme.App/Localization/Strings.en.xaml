@@ -1,0 +1,325 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Brand & Common -->
+    <sys:String x:Key="Str_App_Title">Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_App_Subtitle">Offline Pinyin IME</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Pinyin Việt — IME Settings</sys:String>
+    <sys:String x:Key="Str_Common_All">All</sys:String>
+    <sys:String x:Key="Str_Common_Close">Close</sys:String>
+    <sys:String x:Key="Str_Common_Clear">Clear</sys:String>
+    <sys:String x:Key="Str_Common_ClipboardPlaceholder">[Clipboard]</sys:String>
+
+    <!-- Sidebar Navigation & Status -->
+    <sys:String x:Key="Str_Nav_General">General &amp; Shortcuts</sys:String>
+    <sys:String x:Key="Str_Nav_Appearance">Appearance</sys:String>
+    <sys:String x:Key="Str_Nav_CustomDict">Custom Dictionary</sys:String>
+    <sys:String x:Key="Str_Nav_Snippets">Snippets</sys:String>
+    <sys:String x:Key="Str_Nav_Sandbox">Test &amp; Help</sys:String>
+    <sys:String x:Key="Str_Status_ChineseSimplified">Active: Chinese (简)</sys:String>
+    <sys:String x:Key="Str_Status_ChineseTraditional">Active: Chinese (繁)</sys:String>
+    <sys:String x:Key="Str_Status_English">English (EN)</sys:String>
+    <sys:String x:Key="Str_Btn_ToggleCnEn">Switch CN ↔ EN</sys:String>
+
+    <!-- Tab 0: General & Shortcuts -->
+    <sys:String x:Key="Str_General_Heading">General &amp; Shortcuts</sys:String>
+    <sys:String x:Key="Str_General_Subtitle">Configure interface language, Chinese script, punctuation, learning, and system options.</sys:String>
+    <sys:String x:Key="Str_General_UiLanguageTitle">Interface Language</sys:String>
+    <sys:String x:Key="Str_General_UiLanguageDesc">Applies immediately to Settings, system tray, and auxiliary tools.</sys:String>
+    <sys:String x:Key="Str_Lang_Vietnamese">Tiếng Việt</sys:String>
+    <sys:String x:Key="Str_Lang_English">English</sys:String>
+    <sys:String x:Key="Str_Lang_Chinese">简体中文</sys:String>
+    <sys:String x:Key="Str_General_ScriptTitle">Chinese Script (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Str_General_ScriptDesc">Switch instantly between Simplified and Traditional Chinese while typing.</sys:String>
+    <sys:String x:Key="Str_General_ScriptSimplified">Simplified (简体)</sys:String>
+    <sys:String x:Key="Str_General_ScriptTraditional">Traditional (繁體)</sys:String>
+    <sys:String x:Key="Str_General_BehaviorTitle">Typing Behavior &amp; Shortcuts</sys:String>
+    <sys:String x:Key="Str_General_ChinesePunct">Use Chinese punctuation (。 ， 、 ？ ！ 《》) — Ctrl+.</sys:String>
+    <sys:String x:Key="Str_General_EnableLearning">Learn frequent words (prioritize phrases you choose often)</sys:String>
+    <sys:String x:Key="Str_General_ShiftToggle">Tap Shift to switch CN ↔ EN (Ctrl+Space always supported)</sys:String>
+    <sys:String x:Key="Str_General_SnippetsInEn">Enable snippet triggers (/...) even in English mode</sys:String>
+    <sys:String x:Key="Str_General_AdvancedTitle">Advanced: Shuangpin, Fuzzy Pinyin &amp; Tools</sys:String>
+    <sys:String x:Key="Str_General_SchemeTitle">Pinyin Scheme (Quanpin / Shuangpin)</sys:String>
+    <sys:String x:Key="Str_General_SchemeDesc">Supports Full Pinyin, Xiaohe, Microsoft, and Ziranma Shuangpin.</sys:String>
+    <sys:String x:Key="Str_Scheme_Quanpin">Full Pinyin (Quanpin — Default)</sys:String>
+    <sys:String x:Key="Str_Scheme_Xiaohe">Xiaohe Shuangpin (小鹤双拼)</sys:String>
+    <sys:String x:Key="Str_Scheme_Microsoft">Microsoft Shuangpin (微软双拼)</sys:String>
+    <sys:String x:Key="Str_Scheme_Ziranma">Ziranma Shuangpin (自然码)</sys:String>
+    <sys:String x:Key="Str_General_FuzzyEnable">Enable Fuzzy Pinyin auto-correction (模糊音)</sys:String>
+    <sys:String x:Key="Str_General_HandwritingTitle">Offline Chinese Handwriting Pad</sys:String>
+    <sys:String x:Key="Str_General_HandwritingDesc">Draw Chinese characters with mouse or stylus (~9,574 chars) with Pinyin, Sino-Vietnamese, and Vietnamese gloss.</sys:String>
+    <sys:String x:Key="Str_General_HandwritingBtn">✍ Open Handwriting (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_General_VoiceTitle">Offline Chinese Voice Input</sys:String>
+    <sys:String x:Key="Str_General_VoiceDesc">100% offline Chinese speech recognition via Whisper.net with automatic Simplified/Traditional conversion.</sys:String>
+    <sys:String x:Key="Str_General_VoiceBtn">🎙 Open Voice Input (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_General_SnippetsTitle">Quick Text Snippets Palette</sys:String>
+    <sys:String x:Key="Str_General_SnippetsDesc">Type /trigger anywhere or open the quick search palette to insert multi-line templates with date/time/clipboard expansion.</sys:String>
+    <sys:String x:Key="Str_General_SnippetsBtn">📋 Open Snippets (Ctrl+Shift+P)</sys:String>
+    <sys:String x:Key="Str_General_SystemTitle">System &amp; Candidate Window</sys:String>
+    <sys:String x:Key="Str_General_StartWithWindows">Start with Windows</sys:String>
+    <sys:String x:Key="Str_General_AdminTitle">Administrator Privileges</sys:String>
+    <sys:String x:Key="Str_General_AdminRunning">Running as Administrator (supports typing in elevated system windows).</sys:String>
+    <sys:String x:Key="Str_General_AdminStandard">Running as a standard user. To type into elevated windows (Task Manager, Admin Terminal), restart as Administrator.</sys:String>
+    <sys:String x:Key="Str_General_RestartAdminBtn">Restart as Admin</sys:String>
+    <sys:String x:Key="Str_General_AnchorTitle">Manual Candidate Window Anchor</sys:String>
+    <sys:String x:Key="Str_General_AnchorDesc">When an app does not report caret coordinates, the candidate popup uses your dragged position.</sys:String>
+    <sys:String x:Key="Str_General_ResetAnchorBtn">Reset Anchor</sys:String>
+
+    <!-- Tab 1: Appearance -->
+    <sys:String x:Key="Str_Appearance_Heading">Appearance &amp; Display Mode</sys:String>
+    <sys:String x:Key="Str_Appearance_Subtitle">Live preview of the candidate popup with theme, font size, and learning annotations.</sys:String>
+    <sys:String x:Key="Str_Appearance_LivePreview">Live Preview</sys:String>
+    <sys:String x:Key="Str_Appearance_SkinGalleryTitle">Skin Gallery (10 Styles + Auto)</sys:String>
+    <sys:String x:Key="Str_Appearance_PopupOpacity">Candidate Window Opacity</sys:String>
+    <sys:String x:Key="Str_Appearance_PopupCornerRadius">Candidate Corner Radius</sys:String>
+    <sys:String x:Key="Str_Appearance_PageSizeTitle">Candidates per Page (5–9)</sys:String>
+    <sys:String x:Key="Str_Appearance_PageSizeDesc">Number of Chinese candidates shown on each popup page.</sys:String>
+    <sys:String x:Key="Str_Appearance_DisplayModeTitle">Display Mode (Ctrl+Shift+L)</sys:String>
+    <sys:String x:Key="Str_Appearance_ModeLearning">Learning (Vertical — Pinyin, Sino-Vietnamese, Meaning)</sys:String>
+    <sys:String x:Key="Str_Appearance_ModeCompact">Compact (Horizontal)</sys:String>
+    <sys:String x:Key="Str_Appearance_AnnotationsTitle">Chinese Learning Annotations</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowPinyinTone">Tone-marked Pinyin (nǐ hǎo)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowHanViet">Sino-Vietnamese (nhĩ hảo)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowMeaning">Vietnamese meaning (xin chào)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowCompactFooter">Show annotation footer for selected candidate in Compact mode</sys:String>
+    <sys:String x:Key="Str_Appearance_FontSize">Chinese Font Size:</sys:String>
+
+    <!-- Skin Names & Categories -->
+    <sys:String x:Key="Str_SkinName_system">Follow Windows</sys:String>
+    <sys:String x:Key="Str_SkinName_fluent_light">Fluent Light</sys:String>
+    <sys:String x:Key="Str_SkinName_fluent_dark">Fluent Dark</sys:String>
+    <sys:String x:Key="Str_SkinName_ink_wash">Jiangnan Ink Wash</sys:String>
+    <sys:String x:Key="Str_SkinName_imperial_gold">Imperial Vermilion</sys:String>
+    <sys:String x:Key="Str_SkinName_sakura_blossom">Sakura Blossom</sys:String>
+    <sys:String x:Key="Str_SkinName_jade_mist">Jade Mist</sys:String>
+    <sys:String x:Key="Str_SkinName_matcha_latte">Matcha Latte</sys:String>
+    <sys:String x:Key="Str_SkinName_cyber_neon">Cyberpunk Neon</sys:String>
+    <sys:String x:Key="Str_SkinName_nord_aurora">Nord Aurora</sys:String>
+    <sys:String x:Key="Str_SkinName_frosted_glass">Frosted Morning Glass</sys:String>
+    <sys:String x:Key="Str_SkinCat_Auto">Auto</sys:String>
+    <sys:String x:Key="Str_SkinCat_Basic">Basic</sys:String>
+    <sys:String x:Key="Str_SkinCat_EastAsia">East Asian</sys:String>
+    <sys:String x:Key="Str_SkinCat_Pastel">Pastel</sys:String>
+    <sys:String x:Key="Str_SkinCat_Neon">Neon</sys:String>
+    <sys:String x:Key="Str_SkinCat_Night">Night</sys:String>
+    <sys:String x:Key="Str_SkinCat_Modern">Modern</sys:String>
+
+    <!-- Tab 2: Custom Dictionary -->
+    <sys:String x:Key="Str_CustomDict_Heading">Custom Dictionary</sys:String>
+    <sys:String x:Key="Str_CustomDict_Subtitle">Add proper names, domain terms, or custom abbreviations — shown at top priority while typing.</sys:String>
+    <sys:String x:Key="Str_CustomDict_SearchTooltip">Search by Pinyin, Hanzi, Sino-Vietnamese, or Vietnamese meaning</sys:String>
+    <sys:String x:Key="Str_CustomDict_SearchPlaceholder">Search by Pinyin, Hanzi, Sino-Vietnamese, or meaning...</sys:String>
+    <sys:String x:Key="Str_CustomDict_ImportCsv">Import CSV</sys:String>
+    <sys:String x:Key="Str_CustomDict_ExportCsv">Export CSV</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistory">Clear Learning History</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColPinyin">Pinyin</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColHanzi">Hanzi</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColHanViet">Sino-Viet</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColMeaning">Meaning</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColPriority">Priority</sys:String>
+    <sys:String x:Key="Str_CustomDict_EmptyHint">No custom words yet — enter Pinyin and Hanzi below to add a priority entry.</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelPinyinReq">Pinyin *</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelHanziReq">Hanzi *</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelHanViet">Sino-Vietnamese</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelMeaning">Vietnamese Meaning</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelPriority">Priority</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnSave">Save Word</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnDelete">Delete Selected</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnClearForm">Clear Form</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrMissingFields">Please enter both Pinyin and Hanzi.</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgUpdated">Updated word "{0}" ({1}).</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgAdded">Added word "{0}" ({1}).</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrSave">Failed to save word: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgDeleted">Deleted word "{0}".</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrDelete">Failed to delete word: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgFormCleared">Form cleared.</sys:String>
+    <sys:String x:Key="Str_CustomDict_ImportDialogTitle">Import Custom Dictionary from CSV (UTF-8)</sys:String>
+    <sys:String x:Key="Str_CustomDict_CsvFilter">CSV Files (*.csv)|*.csv|All Files (*.*)|*.*</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgImported">Imported {0} word(s) from "{1}".</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrImport">CSV import error: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_ExportDialogTitle">Export Custom Dictionary to CSV (UTF-8)</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgExported">Exported {0} word(s) to "{1}".</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrExport">CSV export error: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmMsg">Are you sure you want to clear all learned word frequency history?&#10;(Entries in your Custom Dictionary will be kept.)</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">Clear Learning History — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgHistoryCleared">Cleared all learned word history.</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrClearHistory">Failed to clear learning history: {0}</sys:String>
+
+    <!-- Tab 3: Snippets -->
+    <sys:String x:Key="Str_Snippets_Heading">Text Snippets Library</sys:String>
+    <sys:String x:Key="Str_Snippets_Subtitle">Type /trigger in any app or press Ctrl+Shift+P to search &amp; insert quickly. Stored in snippets.json.</sys:String>
+    <sys:String x:Key="Str_Snippets_CountFormat">{0} snippets</sys:String>
+    <sys:String x:Key="Str_Snippets_SearchTooltip">Search by trigger (/sig), title, or content</sys:String>
+    <sys:String x:Key="Str_Snippets_SearchPlaceholder">Search by trigger (/sig), title, or content...</sys:String>
+    <sys:String x:Key="Str_Snippets_FilterCategoryTooltip">Filter snippets by category</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnImport">Import</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnImportTooltip">Import snippets from JSON or CSV</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnExport">Export</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnExportTooltip">Export all snippets to JSON or CSV</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnOpenJson">Open JSON</sys:String>
+    <sys:String x:Key="Str_Snippets_EmptyListHint">No matching snippets — click 'New' or compose a snippet on the right.</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelTriggerReq">Trigger *</sys:String>
+    <sys:String x:Key="Str_Snippets_TriggerTooltip">Trigger allows letters a–z, digits 0–9, '-' or '_' (e.g. sig, bank, addr)</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelCategory">Category</sys:String>
+    <sys:String x:Key="Str_Snippets_CategoryTooltip">Choose an existing category or type a new one (e.g. General, Communication, Work, Business)</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelTitleReq">Title *</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelContentReq">Content *</sys:String>
+    <sys:String x:Key="Str_Snippets_InsertVarLabel">Insert variable:</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateTooltip">Current date in ISO format (yyyy-MM-dd, e.g. 2026-12-02)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateVnTooltip">Current date in Vietnamese format (dd/MM/yyyy)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateCnTooltip">Current date in Chinese format (yyyy年M月d日)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarTimeTooltip">Current time in 24-hour format (HH:mm)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarClipboardTooltip">Insert current clipboard text upon expansion</sys:String>
+    <sys:String x:Key="Str_Snippets_VarCursorTooltip">Place caret cursor here after inserting snippet</sys:String>
+    <sys:String x:Key="Str_Snippets_PreviewHeader">Expansion preview (│ = cursor position)</sys:String>
+    <sys:String x:Key="Str_Snippets_PreviewEmpty">Type content above to preview variable expansion...</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnUpdate">Update Snippet</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnSaveNew">Save New Snippet</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnNew">New</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnDelete">Delete</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrInvalidTrigger">Trigger must use a–z, 0–9, '-' or '_' (1–32 characters).</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrMissingTitle">Please enter a Title for the snippet.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrMissingContent">Please enter Content for the snippet.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrDuplicateTrigger">Trigger /{0} already exists. Choose another trigger or select it from the list to update.</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgSaved">Saved snippet /{0}.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrTriggerInUse">Trigger /{0} is already used by another snippet. Please choose a different trigger.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrInvalidData">Invalid snippet data: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrSave">Failed to save snippet: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgDeleted">Deleted snippet /{0}.</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgNotFound">Snippet /{0} no longer exists.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrDelete">Failed to delete snippet: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgComposingNew">Composing a new snippet.</sys:String>
+    <sys:String x:Key="Str_Snippets_ImportDialogTitle">Import Snippets (JSON or CSV)</sys:String>
+    <sys:String x:Key="Str_Snippets_ImportFilter">Snippet Files (*.json;*.csv)|*.json;*.csv|JSON Files (*.json)|*.json|CSV Files (*.csv)|*.csv|All Files (*.*)|*.*</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgImported">Imported {0} snippet(s) from "{1}".</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgImportEmpty">No valid snippets found in "{0}".</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrImport">Snippet import error: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ExportDialogTitle">Export Snippets (JSON or CSV)</sys:String>
+    <sys:String x:Key="Str_Snippets_ExportFilter">JSON Files (*.json)|*.json|CSV Files (*.csv)|*.csv</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgExported">Exported {0} snippet(s) to "{1}".</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrExport">Snippet export error: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrNoJsonPath">Could not determine snippets.json file path.</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgOpenedJson">Opened "{0}".</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrOpenJson">Failed to open snippets.json: {0}</sys:String>
+
+    <!-- Tab 4: Sandbox & Help -->
+    <sys:String x:Key="Str_Sandbox_Heading">Test &amp; Help</sys:String>
+    <sys:String x:Key="Str_Sandbox_Subtitle">Try typing directly below (e.g. nihao, woxiangqubeijing, xi'an, lvse).</sys:String>
+    <sys:String x:Key="Str_Sandbox_BoxTitle">Live Typing Sandbox</sys:String>
+    <sys:String x:Key="Str_Sandbox_ShortcutsTitle">Keyboard Shortcuts Cheat-Sheet</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleCnEn">Quick switch CN ↔ EN</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleScript">Switch Simplified (简体) ↔ Traditional (繁體)</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleDisplay">Switch Learning (Vertical) ↔ Compact (Horizontal)</sys:String>
+    <sys:String x:Key="Str_Shortcut_Handwriting">Toggle 100% offline Chinese handwriting pad</sys:String>
+    <sys:String x:Key="Str_Shortcut_Voice">Toggle offline Chinese voice input (Whisper)</sys:String>
+    <sys:String x:Key="Str_Shortcut_Punct">Toggle Chinese punctuation (。 ， 、 《》)</sys:String>
+    <sys:String x:Key="Str_Shortcut_SelectCandidate">Select highlighted candidate or pick by number</sys:String>
+    <sys:String x:Key="Str_Shortcut_PageKeys">- / = or PgUp / PgDn</sys:String>
+    <sys:String x:Key="Str_Shortcut_PageDesc">Previous / next candidate page (mouse wheel supported)</sys:String>
+    <sys:String x:Key="Str_Shortcut_EnterEscDesc">Enter commits raw Latin · Esc cancels composition</sys:String>
+    <sys:String x:Key="Str_Shortcut_VQuoteKeys">v for ü · ' syllable split</sys:String>
+    <sys:String x:Key="Str_Shortcut_VQuoteDesc">Type lvse → 绿色 · Type xi'an → 西安 (distinct from 先)</sys:String>
+    <sys:String x:Key="Str_Shortcut_SnippetKey">/trigger</sys:String>
+    <sys:String x:Key="Str_Shortcut_SnippetDesc">Quickly expand text snippets with date/time/clipboard &amp; cursor placement</sys:String>
+    <sys:String x:Key="Str_Shortcut_PaletteDesc">Toggle quick snippet search &amp; insert palette</sys:String>
+    <sys:String x:Key="Str_Sandbox_TipsTitle">Tips for UniKey / EVKey &amp; Admin Windows</sys:String>
+    <sys:String x:Key="Str_Sandbox_Tip1">• When Chinese mode (中) is active, switch UniKey / EVKey to English (E) to avoid Vietnamese tone conflicts.</sys:String>
+    <sys:String x:Key="Str_Sandbox_Tip2">• To type into elevated apps (Admin Terminal, Task Manager...), click 'Restart as Admin' in General &amp; Shortcuts or the system tray menu.</sys:String>
+
+    <!-- Candidate Window -->
+    <sys:String x:Key="Str_Candidate_PrevPageTooltip">Previous page</sys:String>
+    <sys:String x:Key="Str_Candidate_NextPageTooltip">Next page</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeSnippet">Snip</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeLearning">Learn</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeCompact">Mini</sys:String>
+
+    <!-- Snippet Palette Window -->
+    <sys:String x:Key="Str_Palette_SearchPlaceholder">Search by trigger (/sig), title, category, or content...</sys:String>
+    <sys:String x:Key="Str_Palette_HintEscEnter">Esc close · Enter insert</sys:String>
+    <sys:String x:Key="Str_Palette_Empty">No matching snippets found.</sys:String>
+    <sys:String x:Key="Str_Palette_PreviewHeader">EXPANSION PREVIEW</sys:String>
+    <sys:String x:Key="Str_Palette_NoSelection">No snippet selected.</sys:String>
+    <sys:String x:Key="Str_Palette_FooterHint" xml:space="preserve">↑↓ navigate · Enter / Double-click to insert · </sys:String>
+    <sys:String x:Key="Str_Palette_ResultCountFormat">{0} items</sys:String>
+    <sys:String x:Key="Str_Palette_BtnInsert">Insert</sys:String>
+
+    <!-- Handwriting Window -->
+    <sys:String x:Key="Str_Handwriting_Title">✍ Chinese Handwriting (Offline)</sys:String>
+    <sys:String x:Key="Str_Handwriting_StrokeCountFormat">{0} strokes</sys:String>
+    <sys:String x:Key="Str_Handwriting_CloseTooltip">Close (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_Handwriting_EmptyHint">Draw Chinese strokes with mouse or stylus here...</sys:String>
+    <sys:String x:Key="Str_Handwriting_NoMatchHint">Recognized characters appear here — click to insert directly.</sys:String>
+    <sys:String x:Key="Str_Handwriting_BtnUndo">↶ Undo Stroke</sys:String>
+    <sys:String x:Key="Str_Handwriting_BtnClear">✕ Clear All</sys:String>
+    <sys:String x:Key="Str_Handwriting_ShortcutHint">Shortcut: Ctrl+Shift+H</sys:String>
+
+    <!-- Voice Window -->
+    <sys:String x:Key="Str_Voice_Title">🎙 Chinese Voice Input (Offline)</sys:String>
+    <sys:String x:Key="Str_Voice_StatusNotDownloaded">Not Downloaded</sys:String>
+    <sys:String x:Key="Str_Voice_StatusReady">Ready ✓</sys:String>
+    <sys:String x:Key="Str_Voice_CloseTooltip">Close (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_Voice_LabelMic">Microphone</sys:String>
+    <sys:String x:Key="Str_Voice_LabelModel">Whisper Model (Offline)</sys:String>
+    <sys:String x:Key="Str_Voice_ModelTiny">Tiny (~75 MB · Fast)</sys:String>
+    <sys:String x:Key="Str_Voice_ModelBase">Base (~142 MB · Recommended)</sys:String>
+    <sys:String x:Key="Str_Voice_ModelSmall">Small (~466 MB · Most Accurate)</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadPrompt">Download the Whisper model once for offline recognition.</sys:String>
+    <sys:String x:Key="Str_Voice_BtnDownload">⬇ Download</sys:String>
+    <sys:String x:Key="Str_Voice_BtnCancelDownload">Cancel</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadingFormat">Downloading Whisper {0} model...</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadingPctFormat">Downloading Whisper {0} model: {1}%</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadDoneFormat">Downloaded {0} model! You can now speak Chinese 100% offline.</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadCanceled">Model download canceled.</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadErrorFormat">Model download error: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_BtnStartRecord">🎙 Start Speaking Chinese</sys:String>
+    <sys:String x:Key="Str_Voice_BtnStopRecord">⏹ Stop &amp; Transcribe</sys:String>
+    <sys:String x:Key="Str_Voice_BtnTranscribing">⏳ Transcribing...</sys:String>
+    <sys:String x:Key="Str_Voice_HintInitial">Click 'Start Speaking', say a Chinese sentence, then click 'Stop &amp; Transcribe'.</sys:String>
+    <sys:String x:Key="Str_Voice_HintNeedModel">Please download the Whisper model before recording.</sys:String>
+    <sys:String x:Key="Str_Voice_HintListening">Listening for Chinese... Speak clearly, then click 'Stop &amp; Transcribe'.</sys:String>
+    <sys:String x:Key="Str_Voice_HintMicErrorFormat">Could not open microphone: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_HintProcessing">Whisper is transcribing offline...</sys:String>
+    <sys:String x:Key="Str_Voice_HintNoSpeech">No clear Chinese speech detected. Try speaking closer to the microphone.</sys:String>
+    <sys:String x:Key="Str_Voice_HintInsertedFormat">Inserted: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_HintDoneManual">Transcription complete. Click 'Insert' to send text to the app.</sys:String>
+    <sys:String x:Key="Str_Voice_HintTranscribeErrorFormat">Transcription error: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_AutoCommit">Auto-insert on stop</sys:String>
+    <sys:String x:Key="Str_Voice_BtnInsert">Insert</sys:String>
+
+    <!-- System Tray & Coordinator Notifications -->
+    <sys:String x:Key="Str_Tray_ToggleCn">Enable Chinese Input (Shift / Ctrl+Space)</sys:String>
+    <sys:String x:Key="Str_Tray_Traditional">Traditional Chinese (繁體) (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Str_Tray_LearningMode">Learning Mode (Full) (Ctrl+Shift+L)</sys:String>
+    <sys:String x:Key="Str_Tray_CnPunct">Chinese Punctuation (Ctrl+.)</sys:String>
+    <sys:String x:Key="Str_Tray_QuickSkin">Quick Skin</sys:String>
+    <sys:String x:Key="Str_Tray_Handwriting">✍ Chinese Handwriting Pad (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_Tray_Voice">🎙 Chinese Voice Input (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_Tray_SnippetPalette">📋 Quick Snippets Palette (Ctrl+Shift+P)</sys:String>
+    <sys:String x:Key="Str_Tray_Settings">Settings...</sys:String>
+    <sys:String x:Key="Str_Tray_RestartAdmin">Restart as Administrator</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Exit</sys:String>
+    <sys:String x:Key="Str_Tray_LangCn">CN</sys:String>
+    <sys:String x:Key="Str_Tray_LangEn">EN</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin-Việt IME: {0} ({1} · {2})</sys:String>
+    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin-Việt IME (EN)</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictBody">Dictionary file 'data\pinyin_dict.db' was not found.&#10;Please verify your Pinyin Việt installation folder and try again.</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictTitle">Missing Dictionary Data — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Balloon_SettingsRecoveredTitle">Settings Recovered</sys:String>
+    <sys:String x:Key="Str_Balloon_SettingsRecoveredBody">Corrupted settings.json was backed up and reset to defaults.</sys:String>
+    <sys:String x:Key="Str_Balloon_UserDbRecoveredTitle">User Data Recovered</sys:String>
+    <sys:String x:Key="Str_Balloon_UserDbRecoveredBody">Corrupted user_data.db was backed up and recreated cleanly.</sys:String>
+    <sys:String x:Key="Str_Balloon_SnippetsRecoveredTitle">Snippets Library Recovered</sys:String>
+    <sys:String x:Key="Str_Balloon_SnippetsRecoveredBody">Corrupted snippets.json was backed up and reset to defaults.</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">Unable to start Pinyin Việt:&#10;{0}</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorTitle">Startup Error — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin Việt is Running</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningBody">Press Shift or Ctrl+Space to switch CN ↔ EN. Right-click the tray icon to open Settings.</sys:String>
+    <sys:String x:Key="Str_Balloon_MissingHandwritingTitle">Missing Handwriting Data</sys:String>
+    <sys:String x:Key="Str_Balloon_MissingHandwritingBody">File 'data\handwriting_strokes.bin' was not found.</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedTitle">Cannot Type into Elevated Window</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedBody">The active window is running as Administrator. Right-click the Pinyin Việt tray icon → 'Restart as Administrator' to type here.</sys:String>
+    <sys:String x:Key="Str_Balloon_AnchorResetTitle">Anchor Position Reset</sys:String>
+    <sys:String x:Key="Str_Balloon_AnchorResetBody">The candidate window will automatically follow your text caret.</sys:String>
+
+</ResourceDictionary>

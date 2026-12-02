@@ -1,0 +1,325 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Brand & Common -->
+    <sys:String x:Key="Str_App_Title">Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_App_Subtitle">离线拼音输入法</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Pinyin Việt — 输入法设置</sys:String>
+    <sys:String x:Key="Str_Common_All">全部</sys:String>
+    <sys:String x:Key="Str_Common_Close">关闭</sys:String>
+    <sys:String x:Key="Str_Common_Clear">清除</sys:String>
+    <sys:String x:Key="Str_Common_ClipboardPlaceholder">[剪贴板]</sys:String>
+
+    <!-- Sidebar Navigation & Status -->
+    <sys:String x:Key="Str_Nav_General">常规与快捷键</sys:String>
+    <sys:String x:Key="Str_Nav_Appearance">外观</sys:String>
+    <sys:String x:Key="Str_Nav_CustomDict">自定义词库</sys:String>
+    <sys:String x:Key="Str_Nav_Snippets">快捷短语</sys:String>
+    <sys:String x:Key="Str_Nav_Sandbox">输入测试与帮助</sys:String>
+    <sys:String x:Key="Str_Status_ChineseSimplified">当前：中文 (简)</sys:String>
+    <sys:String x:Key="Str_Status_ChineseTraditional">当前：中文 (繁)</sys:String>
+    <sys:String x:Key="Str_Status_English">英文 (EN)</sys:String>
+    <sys:String x:Key="Str_Btn_ToggleCnEn">切换 中 ↔ 英</sys:String>
+
+    <!-- Tab 0: General & Shortcuts -->
+    <sys:String x:Key="Str_General_Heading">常规与快捷键</sys:String>
+    <sys:String x:Key="Str_General_Subtitle">设置界面语言、简繁字体、标点符号、智能学习与系统选项。</sys:String>
+    <sys:String x:Key="Str_General_UiLanguageTitle">界面语言</sys:String>
+    <sys:String x:Key="Str_General_UiLanguageDesc">立即应用于设置窗口、系统托盘及辅助工具。</sys:String>
+    <sys:String x:Key="Str_Lang_Vietnamese">Tiếng Việt</sys:String>
+    <sys:String x:Key="Str_Lang_English">English</sys:String>
+    <sys:String x:Key="Str_Lang_Chinese">简体中文</sys:String>
+    <sys:String x:Key="Str_General_ScriptTitle">汉字简繁 (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Str_General_ScriptDesc">输入时随时在简体与繁体之间切换。</sys:String>
+    <sys:String x:Key="Str_General_ScriptSimplified">简体中文 (简体)</sys:String>
+    <sys:String x:Key="Str_General_ScriptTraditional">繁体中文 (繁體)</sys:String>
+    <sys:String x:Key="Str_General_BehaviorTitle">输入行为与快捷键</sys:String>
+    <sys:String x:Key="Str_General_ChinesePunct">使用中文标点符号 (。 ， 、 ？ ！ 《》) — 快捷键 Ctrl+.</sys:String>
+    <sys:String x:Key="Str_General_EnableLearning">智能词频学习（优先推荐常用词组）</sys:String>
+    <sys:String x:Key="Str_General_ShiftToggle">轻按 Shift 键切换中英文（始终支持 Ctrl+Space）</sys:String>
+    <sys:String x:Key="Str_General_SnippetsInEn">在英文模式下也启用快捷短语 (/...)</sys:String>
+    <sys:String x:Key="Str_General_AdvancedTitle">高级：双拼、模糊音与辅助工具</sys:String>
+    <sys:String x:Key="Str_General_SchemeTitle">拼音方案（全拼 / 双拼）</sys:String>
+    <sys:String x:Key="Str_General_SchemeDesc">支持全拼、小鹤双拼、微软双拼与自然码。</sys:String>
+    <sys:String x:Key="Str_Scheme_Quanpin">全拼（默认）</sys:String>
+    <sys:String x:Key="Str_Scheme_Xiaohe">小鹤双拼</sys:String>
+    <sys:String x:Key="Str_Scheme_Microsoft">微软双拼</sys:String>
+    <sys:String x:Key="Str_Scheme_Ziranma">自然码双拼</sys:String>
+    <sys:String x:Key="Str_General_FuzzyEnable">启用模糊音自动纠错</sys:String>
+    <sys:String x:Key="Str_General_HandwritingTitle">离线汉字手写板</sys:String>
+    <sys:String x:Key="Str_General_HandwritingDesc">使用鼠标或触控笔手写汉字（约 9,574 字），附带拼音、汉越音与越语释义。</sys:String>
+    <sys:String x:Key="Str_General_HandwritingBtn">✍ 打开手写板 (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_General_VoiceTitle">离线中文语音输入</sys:String>
+    <sys:String x:Key="Str_General_VoiceDesc">基于 Whisper.net 的 100% 离线中文语音识别，自动转换简繁体。</sys:String>
+    <sys:String x:Key="Str_General_VoiceBtn">🎙 打开语音输入 (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_General_SnippetsTitle">快捷短语面板</sys:String>
+    <sys:String x:Key="Str_General_SnippetsDesc">在任意应用输入 /触发词 或按快捷键打开搜索面板，插入多行模板并自动展开日期/时间/剪贴板。</sys:String>
+    <sys:String x:Key="Str_General_SnippetsBtn">📋 打开短语面板 (Ctrl+Shift+P)</sys:String>
+    <sys:String x:Key="Str_General_SystemTitle">系统与候选窗</sys:String>
+    <sys:String x:Key="Str_General_StartWithWindows">开机自动启动</sys:String>
+    <sys:String x:Key="Str_General_AdminTitle">管理员权限</sys:String>
+    <sys:String x:Key="Str_General_AdminRunning">正以管理员权限运行（支持在所有系统提权窗口中输入）。</sys:String>
+    <sys:String x:Key="Str_General_AdminStandard">当前为普通用户权限。如需在管理员窗口（任务管理器、管理员终端）中输入，请以管理员身份重启。</sys:String>
+    <sys:String x:Key="Str_General_RestartAdminBtn">以管理员重启</sys:String>
+    <sys:String x:Key="Str_General_AnchorTitle">候选窗手动锚点位置</sys:String>
+    <sys:String x:Key="Str_General_AnchorDesc">当应用未提供光标位置时，候选窗将使用您拖拽后的固定位置。</sys:String>
+    <sys:String x:Key="Str_General_ResetAnchorBtn">重置锚点位置</sys:String>
+
+    <!-- Tab 1: Appearance -->
+    <sys:String x:Key="Str_Appearance_Heading">外观与显示模式</sys:String>
+    <sys:String x:Key="Str_Appearance_Subtitle">实时预览候选窗的主题皮肤、字体大小与学习注释。</sys:String>
+    <sys:String x:Key="Str_Appearance_LivePreview">实时预览</sys:String>
+    <sys:String x:Key="Str_Appearance_SkinGalleryTitle">皮肤库（10 款主题 + 自动）</sys:String>
+    <sys:String x:Key="Str_Appearance_PopupOpacity">候选窗不透明度</sys:String>
+    <sys:String x:Key="Str_Appearance_PopupCornerRadius">候选窗圆角半径</sys:String>
+    <sys:String x:Key="Str_Appearance_PageSizeTitle">每页候选数 (5–9)</sys:String>
+    <sys:String x:Key="Str_Appearance_PageSizeDesc">候选窗每页显示的汉字候选项数量。</sys:String>
+    <sys:String x:Key="Str_Appearance_DisplayModeTitle">显示模式 (Ctrl+Shift+L)</sys:String>
+    <sys:String x:Key="Str_Appearance_ModeLearning">学习模式（竖排 — 显示拼音、汉越音、释义）</sys:String>
+    <sys:String x:Key="Str_Appearance_ModeCompact">紧凑模式（横排）</sys:String>
+    <sys:String x:Key="Str_Appearance_AnnotationsTitle">中文学习注释</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowPinyinTone">带声调拼音 (nǐ hǎo)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowHanViet">汉越音 (nhĩ hảo)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowMeaning">越南语释义 (xin chào)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowCompactFooter">在紧凑模式底部显示当前选中项的注释</sys:String>
+    <sys:String x:Key="Str_Appearance_FontSize">汉字字号：</sys:String>
+
+    <!-- Skin Names & Categories -->
+    <sys:String x:Key="Str_SkinName_system">跟随 Windows</sys:String>
+    <sys:String x:Key="Str_SkinName_fluent_light">优雅浅色</sys:String>
+    <sys:String x:Key="Str_SkinName_fluent_dark">极简深色</sys:String>
+    <sys:String x:Key="Str_SkinName_ink_wash">江南水墨</sys:String>
+    <sys:String x:Key="Str_SkinName_imperial_gold">故宫朱砂</sys:String>
+    <sys:String x:Key="Str_SkinName_sakura_blossom">樱花粉韵</sys:String>
+    <sys:String x:Key="Str_SkinName_jade_mist">清雅翡翠</sys:String>
+    <sys:String x:Key="Str_SkinName_matcha_latte">抹茶拿铁</sys:String>
+    <sys:String x:Key="Str_SkinName_cyber_neon">赛博霓虹</sys:String>
+    <sys:String x:Key="Str_SkinName_nord_aurora">北欧极光</sys:String>
+    <sys:String x:Key="Str_SkinName_frosted_glass">晨雾磨砂</sys:String>
+    <sys:String x:Key="Str_SkinCat_Auto">自动</sys:String>
+    <sys:String x:Key="Str_SkinCat_Basic">基础</sys:String>
+    <sys:String x:Key="Str_SkinCat_EastAsia">东方韵味</sys:String>
+    <sys:String x:Key="Str_SkinCat_Pastel">柔和</sys:String>
+    <sys:String x:Key="Str_SkinCat_Neon">霓虹</sys:String>
+    <sys:String x:Key="Str_SkinCat_Night">暗夜</sys:String>
+    <sys:String x:Key="Str_SkinCat_Modern">现代</sys:String>
+
+    <!-- Tab 2: Custom Dictionary -->
+    <sys:String x:Key="Str_CustomDict_Heading">自定义词库</sys:String>
+    <sys:String x:Key="Str_CustomDict_Subtitle">添加专有名词、行业术语或自定义缩写 — 输入时优先显示。</sys:String>
+    <sys:String x:Key="Str_CustomDict_SearchTooltip">按拼音、汉字、汉越音或越语释义搜索</sys:String>
+    <sys:String x:Key="Str_CustomDict_SearchPlaceholder">按拼音、汉字、汉越音或释义搜索...</sys:String>
+    <sys:String x:Key="Str_CustomDict_ImportCsv">导入 CSV</sys:String>
+    <sys:String x:Key="Str_CustomDict_ExportCsv">导出 CSV</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistory">清除学习记录</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColPinyin">拼音</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColHanzi">汉字</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColHanViet">汉越音</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColMeaning">越语释义</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColPriority">优先级</sys:String>
+    <sys:String x:Key="Str_CustomDict_EmptyHint">暂无自定义词条 — 在下方输入拼音和汉字即可添加。</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelPinyinReq">拼音 *</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelHanziReq">汉字 *</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelHanViet">汉越音</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelMeaning">越语释义</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelPriority">优先级</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnSave">保存词条</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnDelete">删除选中</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnClearForm">清空表单</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrMissingFields">请输入完整的拼音和汉字。</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgUpdated">已更新词条“{0}”({1})。</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgAdded">已添加词条“{0}”({1})。</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrSave">无法保存词条：{0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgDeleted">已删除词条“{0}”。</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrDelete">无法删除词条：{0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgFormCleared">已清空表单。</sys:String>
+    <sys:String x:Key="Str_CustomDict_ImportDialogTitle">从 CSV 导入自定义词库 (UTF-8)</sys:String>
+    <sys:String x:Key="Str_CustomDict_CsvFilter">CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgImported">已从“{1}”导入 {0} 个词条。</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrImport">导入 CSV 出错：{0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_ExportDialogTitle">导出自定义词库为 CSV (UTF-8)</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgExported">已导出 {0} 个词条到“{1}”。</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrExport">导出 CSV 出错：{0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmMsg">确定要清除所有已学习的词频记录吗？&#10;（自定义词库中的词条将会保留。）</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">清除学习记录 — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgHistoryCleared">已清除全部常用词学习记录。</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrClearHistory">无法清除学习记录：{0}</sys:String>
+
+    <!-- Tab 3: Snippets -->
+    <sys:String x:Key="Str_Snippets_Heading">快捷短语库 (Snippets)</sys:String>
+    <sys:String x:Key="Str_Snippets_Subtitle">在任意应用中输入 /触发词 或按 Ctrl+Shift+P 快速搜索插入。数据保存于 snippets.json。</sys:String>
+    <sys:String x:Key="Str_Snippets_CountFormat">{0} 条短语</sys:String>
+    <sys:String x:Key="Str_Snippets_SearchTooltip">按触发词 (/sig)、标题或内容搜索</sys:String>
+    <sys:String x:Key="Str_Snippets_SearchPlaceholder">按触发词 (/sig)、标题或内容搜索...</sys:String>
+    <sys:String x:Key="Str_Snippets_FilterCategoryTooltip">按分组筛选短语</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnImport">导入</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnImportTooltip">从 JSON 或 CSV 文件导入短语</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnExport">导出</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnExportTooltip">将全部短语导出为 JSON 或 CSV</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnOpenJson">打开 JSON</sys:String>
+    <sys:String x:Key="Str_Snippets_EmptyListHint">没有匹配的短语 — 点击“新建”或在右侧编辑短语。</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelTriggerReq">触发词 *</sys:String>
+    <sys:String x:Key="Str_Snippets_TriggerTooltip">触发词仅支持字母 a–z、数字 0–9、'-' 或 '_'（例如：sig、bank、addr）</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelCategory">分组</sys:String>
+    <sys:String x:Key="Str_Snippets_CategoryTooltip">选择已有分组或输入新分组名（例如：通用、沟通、工作、商务）</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelTitleReq">标题 *</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelContentReq">内容 *</sys:String>
+    <sys:String x:Key="Str_Snippets_InsertVarLabel">快速插入变量：</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateTooltip">当前日期（ISO 格式 yyyy-MM-dd，如 2026-12-02）</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateVnTooltip">当前日期（越南格式 dd/MM/yyyy）</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateCnTooltip">当前中文日期（yyyy年M月d日）</sys:String>
+    <sys:String x:Key="Str_Snippets_VarTimeTooltip">当前 24 小时制时间（HH:mm）</sys:String>
+    <sys:String x:Key="Str_Snippets_VarClipboardTooltip">展开时插入当前剪贴板文本</sys:String>
+    <sys:String x:Key="Str_Snippets_VarCursorTooltip">插入短语后将光标定位到此处</sys:String>
+    <sys:String x:Key="Str_Snippets_PreviewHeader">展开效果预览（│ = 光标位置）</sys:String>
+    <sys:String x:Key="Str_Snippets_PreviewEmpty">在上方输入内容以预览变量展开效果...</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnUpdate">更新短语</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnSaveNew">保存新短语</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnNew">新建</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnDelete">删除</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrInvalidTrigger">触发词仅限字母 a–z、数字 0–9、'-' 或 '_'（1–32 个字符）。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrMissingTitle">请输入短语标题。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrMissingContent">请输入短语内容。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrDuplicateTrigger">触发词 /{0} 已存在。请更换触发词或在列表中选中该短语进行修改。</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgSaved">已保存短语 /{0}。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrTriggerInUse">触发词 /{0} 已被其他短语占用，请更换触发词。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrInvalidData">短语数据无效：{0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrSave">无法保存短语：{0}</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgDeleted">已删除短语 /{0}。</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgNotFound">短语 /{0} 已不存在。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrDelete">无法删除短语：{0}</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgComposingNew">正在编辑新短语。</sys:String>
+    <sys:String x:Key="Str_Snippets_ImportDialogTitle">导入短语库（JSON 或 CSV）</sys:String>
+    <sys:String x:Key="Str_Snippets_ImportFilter">短语文件 (*.json;*.csv)|*.json;*.csv|JSON 文件 (*.json)|*.json|CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgImported">已从“{1}”导入 {0} 条短语。</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgImportEmpty">在“{0}”中未找到有效短语。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrImport">导入短语出错：{0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ExportDialogTitle">导出短语库（JSON 或 CSV）</sys:String>
+    <sys:String x:Key="Str_Snippets_ExportFilter">JSON 文件 (*.json)|*.json|CSV 文件 (*.csv)|*.csv</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgExported">已导出 {0} 条短语到“{1}”。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrExport">导出短语出错：{0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrNoJsonPath">无法确定 snippets.json 文件路径。</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgOpenedJson">已打开“{0}”。</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrOpenJson">无法打开 snippets.json：{0}</sys:String>
+
+    <!-- Tab 4: Sandbox & Help -->
+    <sys:String x:Key="Str_Sandbox_Heading">输入测试与帮助</sys:String>
+    <sys:String x:Key="Str_Sandbox_Subtitle">在下方直接测试输入（例如：nihao、woxiangqubeijing、xi'an、lvse）。</sys:String>
+    <sys:String x:Key="Str_Sandbox_BoxTitle">实时输入测试框</sys:String>
+    <sys:String x:Key="Str_Sandbox_ShortcutsTitle">快捷键速查表</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleCnEn">快速切换中文 ↔ 英文</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleScript">切换简体 (简体) ↔ 繁体 (繁體)</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleDisplay">切换学习模式（竖排）↔ 紧凑模式（横排）</sys:String>
+    <sys:String x:Key="Str_Shortcut_Handwriting">打开 / 关闭 100% 离线汉字手写板</sys:String>
+    <sys:String x:Key="Str_Shortcut_Voice">打开 / 关闭离线中文语音输入（Whisper）</sys:String>
+    <sys:String x:Key="Str_Shortcut_Punct">开启 / 关闭中文标点符号 (。 ， 、 《》)</sys:String>
+    <sys:String x:Key="Str_Shortcut_SelectCandidate">确认高亮候选项或按数字键选词</sys:String>
+    <sys:String x:Key="Str_Shortcut_PageKeys">- / = 或 PgUp / PgDn</sys:String>
+    <sys:String x:Key="Str_Shortcut_PageDesc">候选词上 / 下翻页（支持鼠标滚轮）</sys:String>
+    <sys:String x:Key="Str_Shortcut_EnterEscDesc">Enter 输出原始字母 · Esc 取消当前输入</sys:String>
+    <sys:String x:Key="Str_Shortcut_VQuoteKeys">v 代 ü · ' 隔音符</sys:String>
+    <sys:String x:Key="Str_Shortcut_VQuoteDesc">输入 lvse → 绿色 · 输入 xi'an → 西安（避免误判为 先）</sys:String>
+    <sys:String x:Key="Str_Shortcut_SnippetKey">/触发词</sys:String>
+    <sys:String x:Key="Str_Shortcut_SnippetDesc">快速展开快捷短语，自动替换日期/时间/剪贴板并定位光标</sys:String>
+    <sys:String x:Key="Str_Shortcut_PaletteDesc">打开 / 关闭快捷短语搜索与插入面板</sys:String>
+    <sys:String x:Key="Str_Sandbox_TipsTitle">与 UniKey / EVKey 及管理员窗口共用提示</sys:String>
+    <sys:String x:Key="Str_Sandbox_Tip1">• 启用中文输入模式 (中) 时，建议暂时将 UniKey / EVKey 切换为英文模式 (E)，避免声调输入冲突。</sys:String>
+    <sys:String x:Key="Str_Sandbox_Tip2">• 如需在管理员权限应用（管理员终端、任务管理器等）中输入，请在“常规与快捷键”或系统托盘菜单中选择“以管理员重启”。</sys:String>
+
+    <!-- Candidate Window -->
+    <sys:String x:Key="Str_Candidate_PrevPageTooltip">上一页</sys:String>
+    <sys:String x:Key="Str_Candidate_NextPageTooltip">下一页</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeSnippet">短语</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeLearning">学习</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeCompact">紧凑</sys:String>
+
+    <!-- Snippet Palette Window -->
+    <sys:String x:Key="Str_Palette_SearchPlaceholder">按触发词 (/sig)、标题、分组或内容搜索...</sys:String>
+    <sys:String x:Key="Str_Palette_HintEscEnter">Esc 关闭 · Enter 插入</sys:String>
+    <sys:String x:Key="Str_Palette_Empty">未找到匹配的短语。</sys:String>
+    <sys:String x:Key="Str_Palette_PreviewHeader">展开效果预览</sys:String>
+    <sys:String x:Key="Str_Palette_NoSelection">未选择短语。</sys:String>
+    <sys:String x:Key="Str_Palette_FooterHint" xml:space="preserve">↑↓ 选择 · Enter / 双击立即插入 · </sys:String>
+    <sys:String x:Key="Str_Palette_ResultCountFormat">{0} 条</sys:String>
+    <sys:String x:Key="Str_Palette_BtnInsert">立即插入</sys:String>
+
+    <!-- Handwriting Window -->
+    <sys:String x:Key="Str_Handwriting_Title">✍ 汉字手写板（离线）</sys:String>
+    <sys:String x:Key="Str_Handwriting_StrokeCountFormat">{0} 画</sys:String>
+    <sys:String x:Key="Str_Handwriting_CloseTooltip">关闭 (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_Handwriting_EmptyHint">在此用鼠标或触控笔书写汉字...</sys:String>
+    <sys:String x:Key="Str_Handwriting_NoMatchHint">识别结果将显示在此 — 点击即可直接输入。</sys:String>
+    <sys:String x:Key="Str_Handwriting_BtnUndo">↶ 撤销一笔</sys:String>
+    <sys:String x:Key="Str_Handwriting_BtnClear">✕ 清空</sys:String>
+    <sys:String x:Key="Str_Handwriting_ShortcutHint">快捷键：Ctrl+Shift+H</sys:String>
+
+    <!-- Voice Window -->
+    <sys:String x:Key="Str_Voice_Title">🎙 中文语音输入（离线）</sys:String>
+    <sys:String x:Key="Str_Voice_StatusNotDownloaded">未下载</sys:String>
+    <sys:String x:Key="Str_Voice_StatusReady">就绪 ✓</sys:String>
+    <sys:String x:Key="Str_Voice_CloseTooltip">关闭 (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_Voice_LabelMic">麦克风</sys:String>
+    <sys:String x:Key="Str_Voice_LabelModel">Whisper 离线模型</sys:String>
+    <sys:String x:Key="Str_Voice_ModelTiny">Tiny（约 75 MB · 快速）</sys:String>
+    <sys:String x:Key="Str_Voice_ModelBase">Base（约 142 MB · 推荐）</sys:String>
+    <sys:String x:Key="Str_Voice_ModelSmall">Small（约 466 MB · 最准确）</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadPrompt">首次使用需下载 Whisper 模型以支持离线识别。</sys:String>
+    <sys:String x:Key="Str_Voice_BtnDownload">⬇ 下载模型</sys:String>
+    <sys:String x:Key="Str_Voice_BtnCancelDownload">取消下载</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadingFormat">正在下载 Whisper {0} 模型...</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadingPctFormat">正在下载 Whisper {0} 模型：{1}%</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadDoneFormat">模型 {0} 下载完成！现在可以 100% 离线语音输入中文。</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadCanceled">已取消模型下载。</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadErrorFormat">下载模型出错：{0}</sys:String>
+    <sys:String x:Key="Str_Voice_BtnStartRecord">🎙 开始说中文</sys:String>
+    <sys:String x:Key="Str_Voice_BtnStopRecord">⏹ 停止并识别</sys:String>
+    <sys:String x:Key="Str_Voice_BtnTranscribing">⏳ 正在识别...</sys:String>
+    <sys:String x:Key="Str_Voice_HintInitial">点击“开始说中文”，说出中文句子后再点击“停止并识别”。</sys:String>
+    <sys:String x:Key="Str_Voice_HintNeedModel">录音前请先下载 Whisper 模型。</sys:String>
+    <sys:String x:Key="Str_Voice_HintListening">正在聆听中文... 请清晰朗读，然后点击“停止并识别”。</sys:String>
+    <sys:String x:Key="Str_Voice_HintMicErrorFormat">无法打开麦克风：{0}</sys:String>
+    <sys:String x:Key="Str_Voice_HintProcessing">Whisper 正在离线识别语音...</sys:String>
+    <sys:String x:Key="Str_Voice_HintNoSpeech">未识别到清晰的中文语音，请靠近麦克风重试。</sys:String>
+    <sys:String x:Key="Str_Voice_HintInsertedFormat">已插入：{0}</sys:String>
+    <sys:String x:Key="Str_Voice_HintDoneManual">识别完成，点击“插入文字”即可输入到应用。</sys:String>
+    <sys:String x:Key="Str_Voice_HintTranscribeErrorFormat">识别出错：{0}</sys:String>
+    <sys:String x:Key="Str_Voice_AutoCommit">停止后自动插入</sys:String>
+    <sys:String x:Key="Str_Voice_BtnInsert">插入文字</sys:String>
+
+    <!-- System Tray & Coordinator Notifications -->
+    <sys:String x:Key="Str_Tray_ToggleCn">启用中文输入 (Shift / Ctrl+Space)</sys:String>
+    <sys:String x:Key="Str_Tray_Traditional">繁体中文 (繁體) (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Str_Tray_LearningMode">学习模式（完整）(Ctrl+Shift+L)</sys:String>
+    <sys:String x:Key="Str_Tray_CnPunct">中文标点符号 (Ctrl+.)</sys:String>
+    <sys:String x:Key="Str_Tray_QuickSkin">快速切换皮肤</sys:String>
+    <sys:String x:Key="Str_Tray_Handwriting">✍ 汉字手写板 (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_Tray_Voice">🎙 中文语音输入 (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_Tray_SnippetPalette">📋 快捷短语面板 (Ctrl+Shift+P)</sys:String>
+    <sys:String x:Key="Str_Tray_Settings">设置...</sys:String>
+    <sys:String x:Key="Str_Tray_RestartAdmin">以管理员身份重启</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">退出</sys:String>
+    <sys:String x:Key="Str_Tray_LangCn">中</sys:String>
+    <sys:String x:Key="Str_Tray_LangEn">英</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin-Việt 输入法：{0} ({1} · {2})</sys:String>
+    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin-Việt 输入法 (EN)</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictBody">未找到词典文件“data\pinyin_dict.db”。&#10;请检查 Pinyin Việt 安装目录后重新启动应用。</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictTitle">缺少词典数据 — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Balloon_SettingsRecoveredTitle">已恢复设置</sys:String>
+    <sys:String x:Key="Str_Balloon_SettingsRecoveredBody">损坏的 settings.json 已备份并重置为默认配置。</sys:String>
+    <sys:String x:Key="Str_Balloon_UserDbRecoveredTitle">已恢复用户数据</sys:String>
+    <sys:String x:Key="Str_Balloon_UserDbRecoveredBody">损坏的 user_data.db 已备份并重新初始化。</sys:String>
+    <sys:String x:Key="Str_Balloon_SnippetsRecoveredTitle">已恢复短语库</sys:String>
+    <sys:String x:Key="Str_Balloon_SnippetsRecoveredBody">损坏的 snippets.json 已备份并重置为默认配置。</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">无法启动 Pinyin Việt：&#10;{0}</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorTitle">启动错误 — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin Việt 正在运行</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningBody">按 Shift 或 Ctrl+Space 切换中英文。右键点击托盘图标打开设置。</sys:String>
+    <sys:String x:Key="Str_Balloon_MissingHandwritingTitle">缺少手写数据</sys:String>
+    <sys:String x:Key="Str_Balloon_MissingHandwritingBody">未找到文件“data\handwriting_strokes.bin”。</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedTitle">无法在管理员窗口中输入</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedBody">当前窗口正以管理员权限运行。请右键点击 Pinyin Việt 托盘图标 → 选择“以管理员身份重启”即可输入。</sys:String>
+    <sys:String x:Key="Str_Balloon_AnchorResetTitle">已重置锚点位置</sys:String>
+    <sys:String x:Key="Str_Balloon_AnchorResetBody">候选窗将自动跟随文本输入光标位置。</sys:String>
+
+</ResourceDictionary>

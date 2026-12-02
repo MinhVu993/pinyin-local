@@ -1,0 +1,325 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Brand & Common -->
+    <sys:String x:Key="Str_App_Title">Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_App_Subtitle">Bộ gõ offline cho người Việt</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Pinyin Việt — Cài đặt bộ gõ</sys:String>
+    <sys:String x:Key="Str_Common_All">Tất cả</sys:String>
+    <sys:String x:Key="Str_Common_Close">Đóng</sys:String>
+    <sys:String x:Key="Str_Common_Clear">Xóa</sys:String>
+    <sys:String x:Key="Str_Common_ClipboardPlaceholder">[Clipboard]</sys:String>
+
+    <!-- Sidebar Navigation & Status -->
+    <sys:String x:Key="Str_Nav_General">Chung &amp; Phím tắt</sys:String>
+    <sys:String x:Key="Str_Nav_Appearance">Giao diện</sys:String>
+    <sys:String x:Key="Str_Nav_CustomDict">Từ điển cá nhân</sys:String>
+    <sys:String x:Key="Str_Nav_Snippets">Đoạn mẫu (Snippets)</sys:String>
+    <sys:String x:Key="Str_Nav_Sandbox">Thử gõ &amp; Trợ giúp</sys:String>
+    <sys:String x:Key="Str_Status_ChineseSimplified">Đang bật: Trung (简)</sys:String>
+    <sys:String x:Key="Str_Status_ChineseTraditional">Đang bật: Trung (繁)</sys:String>
+    <sys:String x:Key="Str_Status_English">Tiếng Anh (EN)</sys:String>
+    <sys:String x:Key="Str_Btn_ToggleCnEn">Chuyển Trung ↔ Anh</sys:String>
+
+    <!-- Tab 0: General & Shortcuts -->
+    <sys:String x:Key="Str_General_Heading">Chung &amp; Phím tắt</sys:String>
+    <sys:String x:Key="Str_General_Subtitle">Thiết lập ngôn ngữ hiển thị, kiểu chữ, dấu câu, tự học và tùy chọn hệ thống.</sys:String>
+    <sys:String x:Key="Str_General_UiLanguageTitle">Ngôn ngữ giao diện</sys:String>
+    <sys:String x:Key="Str_General_UiLanguageDesc">Áp dụng ngay lập tức cho toàn bộ cửa sổ cài đặt, khay hệ thống và công cụ phụ trợ.</sys:String>
+    <sys:String x:Key="Str_Lang_Vietnamese">Tiếng Việt</sys:String>
+    <sys:String x:Key="Str_Lang_English">English</sys:String>
+    <sys:String x:Key="Str_Lang_Chinese">简体中文</sys:String>
+    <sys:String x:Key="Str_General_ScriptTitle">Kiểu chữ Hán (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Str_General_ScriptDesc">Chuyển đổi tức thì giữa Giản thể và Phồn thể khi đang gõ.</sys:String>
+    <sys:String x:Key="Str_General_ScriptSimplified">Giản thể (简体)</sys:String>
+    <sys:String x:Key="Str_General_ScriptTraditional">Phồn thể (繁體)</sys:String>
+    <sys:String x:Key="Str_General_BehaviorTitle">Hành vi gõ &amp; Phím tắt</sys:String>
+    <sys:String x:Key="Str_General_ChinesePunct">Dùng dấu câu tiếng Trung (。 ， 、 ？ ！ 《》) — phím tắt Ctrl+.</sys:String>
+    <sys:String x:Key="Str_General_EnableLearning">Tự học từ hay dùng (ưu tiên cụm từ bạn thường chọn)</sys:String>
+    <sys:String x:Key="Str_General_ShiftToggle">Nhấn nhanh phím Shift để chuyển Trung ↔ Anh (luôn hỗ trợ Ctrl+Space)</sys:String>
+    <sys:String x:Key="Str_General_SnippetsInEn">Bật gõ tắt đoạn mẫu (/...) ngay cả khi ở chế độ Tiếng Anh</sys:String>
+    <sys:String x:Key="Str_General_AdvancedTitle">Nâng cao: Song bính, Âm mơ hồ &amp; Công cụ</sys:String>
+    <sys:String x:Key="Str_General_SchemeTitle">Kiểu gõ Pinyin (Quanpin / Shuangpin)</sys:String>
+    <sys:String x:Key="Str_General_SchemeDesc">Hỗ trợ Toàn bính, Tiểu Hạc (Xiaohe), Microsoft và Tự Nhiên Mã.</sys:String>
+    <sys:String x:Key="Str_Scheme_Quanpin">Toàn bính (Quanpin — mặc định)</sys:String>
+    <sys:String x:Key="Str_Scheme_Xiaohe">Tiểu Hạc Song bính (Xiaohe)</sys:String>
+    <sys:String x:Key="Str_Scheme_Microsoft">Microsoft Song bính (微软双拼)</sys:String>
+    <sys:String x:Key="Str_Scheme_Ziranma">Tự Nhiên Mã (Ziranma)</sys:String>
+    <sys:String x:Key="Str_General_FuzzyEnable">Bật tự động sửa lỗi âm mơ hồ (Fuzzy Pinyin — 模糊音)</sys:String>
+    <sys:String x:Key="Str_General_HandwritingTitle">Bảng viết tay chữ Hán 100% Offline</sys:String>
+    <sys:String x:Key="Str_General_HandwritingDesc">Vẽ nét chữ Hán bằng chuột hoặc bút (~9.574 chữ), kèm Pinyin, Hán-Việt và nghĩa Việt.</sys:String>
+    <sys:String x:Key="Str_General_HandwritingBtn">✍ Mở viết tay (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_General_VoiceTitle">Nhập liệu bằng giọng nói (Voice-to-Text Offline)</sys:String>
+    <sys:String x:Key="Str_General_VoiceDesc">Nhận dạng giọng nói tiếng Trung 100% offline bằng Whisper.net, tự chuyển Giản/Phồn thể.</sys:String>
+    <sys:String x:Key="Str_General_VoiceBtn">🎙 Mở giọng nói (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_General_SnippetsTitle">Kho đoạn văn bản mẫu nhanh (Snippets)</sys:String>
+    <sys:String x:Key="Str_General_SnippetsDesc">Gõ /mã-tắt ở mọi nơi hoặc mở bảng tìm nhanh bằng phím tắt để chèn mẫu nhiều dòng, tự bung ngày/giờ/clipboard.</sys:String>
+    <sys:String x:Key="Str_General_SnippetsBtn">📋 Mở bảng mẫu (Ctrl+Shift+P)</sys:String>
+    <sys:String x:Key="Str_General_SystemTitle">Hệ thống &amp; Cửa sổ gợi ý</sys:String>
+    <sys:String x:Key="Str_General_StartWithWindows">Khởi động cùng Windows</sys:String>
+    <sys:String x:Key="Str_General_AdminTitle">Quyền Administrator</sys:String>
+    <sys:String x:Key="Str_General_AdminRunning">Đang chạy với quyền Administrator (hỗ trợ gõ trong mọi cửa sổ hệ thống).</sys:String>
+    <sys:String x:Key="Str_General_AdminStandard">Đang chạy ở quyền người dùng thường. Nếu cần gõ vào cửa sổ Admin (Task Manager, Terminal quyền cao), hãy khởi động lại với quyền Administrator.</sys:String>
+    <sys:String x:Key="Str_General_RestartAdminBtn">Chạy quyền Admin</sys:String>
+    <sys:String x:Key="Str_General_AnchorTitle">Vị trí neo thủ công của khung gợi ý</sys:String>
+    <sys:String x:Key="Str_General_AnchorDesc">Khi ứng dụng không báo vị trí con trỏ, khung gợi ý sẽ dùng vị trí bạn đã kéo thả.</sys:String>
+    <sys:String x:Key="Str_General_ResetAnchorBtn">Đặt lại vị trí neo</sys:String>
+
+    <!-- Tab 1: Appearance -->
+    <sys:String x:Key="Str_Appearance_Heading">Giao diện &amp; Chế độ hiển thị</sys:String>
+    <sys:String x:Key="Str_Appearance_Subtitle">Xem trước trực tiếp khung gợi ý theo chủ đề, cỡ chữ và chú thích tiếng Việt.</sys:String>
+    <sys:String x:Key="Str_Appearance_LivePreview">Xem trước trực tiếp</sys:String>
+    <sys:String x:Key="Str_Appearance_SkinGalleryTitle">Thư viện Skin (10 phong cách + Tự động)</sys:String>
+    <sys:String x:Key="Str_Appearance_PopupOpacity">Độ trong suốt khung gợi ý</sys:String>
+    <sys:String x:Key="Str_Appearance_PopupCornerRadius">Bo góc khung gợi ý</sys:String>
+    <sys:String x:Key="Str_Appearance_PageSizeTitle">Số gợi ý mỗi trang (5–9)</sys:String>
+    <sys:String x:Key="Str_Appearance_PageSizeDesc">Số lượng từ chữ Hán hiển thị trên mỗi trang của khung gợi ý.</sys:String>
+    <sys:String x:Key="Str_Appearance_DisplayModeTitle">Chế độ hiển thị (Ctrl+Shift+L)</sys:String>
+    <sys:String x:Key="Str_Appearance_ModeLearning">Học tập (Dọc — hiện đủ Pinyin, Hán-Việt, Nghĩa)</sys:String>
+    <sys:String x:Key="Str_Appearance_ModeCompact">Gọn (Ngang)</sys:String>
+    <sys:String x:Key="Str_Appearance_AnnotationsTitle">Chú thích học tiếng Trung cho người Việt</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowPinyinTone">Pinyin có dấu (nǐ hǎo)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowHanViet">Âm Hán-Việt (nhĩ hảo)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowMeaning">Nghĩa tiếng Việt (xin chào)</sys:String>
+    <sys:String x:Key="Str_Appearance_ShowCompactFooter">Hiện dòng chú thích cho mục đang chọn ở chế độ Gọn</sys:String>
+    <sys:String x:Key="Str_Appearance_FontSize">Cỡ chữ Hán:</sys:String>
+
+    <!-- Skin Names & Categories -->
+    <sys:String x:Key="Str_SkinName_system">Theo Windows</sys:String>
+    <sys:String x:Key="Str_SkinName_fluent_light">Sáng Thanh Lịch</sys:String>
+    <sys:String x:Key="Str_SkinName_fluent_dark">Đêm Tối Giản</sys:String>
+    <sys:String x:Key="Str_SkinName_ink_wash">Thủy Mặc Giang Nam</sys:String>
+    <sys:String x:Key="Str_SkinName_imperial_gold">Cố Cung Chu Sa</sys:String>
+    <sys:String x:Key="Str_SkinName_sakura_blossom">Hoa Anh Đào</sys:String>
+    <sys:String x:Key="Str_SkinName_jade_mist">Ngọc Bích Thanh Nhã</sys:String>
+    <sys:String x:Key="Str_SkinName_matcha_latte">Trà Sữa Matcha</sys:String>
+    <sys:String x:Key="Str_SkinName_cyber_neon">Cyberpunk Neon</sys:String>
+    <sys:String x:Key="Str_SkinName_nord_aurora">Cực Quang Nord</sys:String>
+    <sys:String x:Key="Str_SkinName_frosted_glass">Kính Mờ Sương Mai</sys:String>
+    <sys:String x:Key="Str_SkinCat_Auto">Tự động</sys:String>
+    <sys:String x:Key="Str_SkinCat_Basic">Cơ bản</sys:String>
+    <sys:String x:Key="Str_SkinCat_EastAsia">Á Đông</sys:String>
+    <sys:String x:Key="Str_SkinCat_Pastel">Pastel</sys:String>
+    <sys:String x:Key="Str_SkinCat_Neon">Neon</sys:String>
+    <sys:String x:Key="Str_SkinCat_Night">Đêm</sys:String>
+    <sys:String x:Key="Str_SkinCat_Modern">Hiện đại</sys:String>
+
+    <!-- Tab 2: Custom Dictionary -->
+    <sys:String x:Key="Str_CustomDict_Heading">Từ điển cá nhân</sys:String>
+    <sys:String x:Key="Str_CustomDict_Subtitle">Thêm tên riêng, thuật ngữ chuyên ngành hoặc viết tắt riêng — xuất hiện ngay vị trí ưu tiên khi gõ.</sys:String>
+    <sys:String x:Key="Str_CustomDict_SearchTooltip">Tìm theo Pinyin, chữ Hán, Hán-Việt hoặc nghĩa Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_SearchPlaceholder">Tìm theo Pinyin, chữ Hán, Hán-Việt hoặc nghĩa Việt...</sys:String>
+    <sys:String x:Key="Str_CustomDict_ImportCsv">Nhập CSV</sys:String>
+    <sys:String x:Key="Str_CustomDict_ExportCsv">Xuất CSV</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistory">Xóa lịch sử học</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColPinyin">Pinyin</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColHanzi">Chữ Hán</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColHanViet">Hán-Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColMeaning">Nghĩa Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_ColPriority">Ưu tiên</sys:String>
+    <sys:String x:Key="Str_CustomDict_EmptyHint">Chưa có từ cá nhân nào — nhập Pinyin và Chữ Hán bên dưới để thêm từ ưu tiên.</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelPinyinReq">Pinyin *</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelHanziReq">Chữ Hán *</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelHanViet">Hán-Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelMeaning">Nghĩa tiếng Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_LabelPriority">Ưu tiên</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnSave">Lưu từ</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnDelete">Xóa chọn</sys:String>
+    <sys:String x:Key="Str_CustomDict_BtnClearForm">Làm mới</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrMissingFields">Vui lòng nhập đầy đủ Pinyin và Chữ Hán.</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgUpdated">Đã cập nhật từ "{0}" ({1}).</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgAdded">Đã thêm từ "{0}" ({1}).</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrSave">Không thể lưu từ: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgDeleted">Đã xóa từ "{0}".</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrDelete">Không thể xóa từ: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgFormCleared">Đã xóa trắng biểu mẫu.</sys:String>
+    <sys:String x:Key="Str_CustomDict_ImportDialogTitle">Nhập từ điển cá nhân từ CSV (UTF-8)</sys:String>
+    <sys:String x:Key="Str_CustomDict_CsvFilter">Tệp CSV (*.csv)|*.csv|Tất cả tệp (*.*)|*.*</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgImported">Đã nhập {0} từ từ "{1}".</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrImport">Lỗi nhập CSV: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_ExportDialogTitle">Xuất từ điển cá nhân ra CSV (UTF-8)</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgExported">Đã xuất {0} từ ra "{1}".</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrExport">Lỗi xuất CSV: {0}</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmMsg">Bạn có chắc muốn xóa toàn bộ lịch sử tần suất từ đã học?&#10;(Các từ trong Từ điển cá nhân vẫn được giữ nguyên.)</sys:String>
+    <sys:String x:Key="Str_CustomDict_ClearHistoryConfirmTitle">Xóa lịch sử học — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_CustomDict_MsgHistoryCleared">Đã xóa toàn bộ lịch sử học từ hay dùng.</sys:String>
+    <sys:String x:Key="Str_CustomDict_ErrClearHistory">Không thể xóa lịch sử học: {0}</sys:String>
+
+    <!-- Tab 3: Snippets -->
+    <sys:String x:Key="Str_Snippets_Heading">Kho đoạn văn bản mẫu (Snippets)</sys:String>
+    <sys:String x:Key="Str_Snippets_Subtitle">Gõ /mã-tắt ở mọi ứng dụng hoặc nhấn Ctrl+Shift+P để tìm &amp; chèn nhanh. Dữ liệu lưu tại snippets.json.</sys:String>
+    <sys:String x:Key="Str_Snippets_CountFormat">{0} đoạn mẫu</sys:String>
+    <sys:String x:Key="Str_Snippets_SearchTooltip">Tìm theo mã tắt (/sig), tiêu đề hoặc nội dung</sys:String>
+    <sys:String x:Key="Str_Snippets_SearchPlaceholder">Tìm theo mã tắt (/sig), tiêu đề hoặc nội dung...</sys:String>
+    <sys:String x:Key="Str_Snippets_FilterCategoryTooltip">Lọc đoạn mẫu theo nhóm</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnImport">Nhập</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnImportTooltip">Nhập đoạn mẫu từ tệp JSON hoặc CSV</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnExport">Xuất</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnExportTooltip">Xuất toàn bộ đoạn mẫu ra tệp JSON hoặc CSV</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnOpenJson">Mở JSON</sys:String>
+    <sys:String x:Key="Str_Snippets_EmptyListHint">Không có đoạn mẫu nào phù hợp — bấm 'Tạo mới' hoặc soạn mẫu bên phải.</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelTriggerReq">Mã tắt *</sys:String>
+    <sys:String x:Key="Str_Snippets_TriggerTooltip">Mã tắt gồm chữ cái a–z, số 0–9, '-' hoặc '_' (ví dụ: sig, bank, addr)</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelCategory">Nhóm</sys:String>
+    <sys:String x:Key="Str_Snippets_CategoryTooltip">Chọn nhóm có sẵn hoặc nhập tên nhóm mới (ví dụ: Chung, Giao tiếp, Công việc, Kinh doanh)</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelTitleReq">Tiêu đề *</sys:String>
+    <sys:String x:Key="Str_Snippets_LabelContentReq">Nội dung *</sys:String>
+    <sys:String x:Key="Str_Snippets_InsertVarLabel">Chèn biến nhanh:</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateTooltip">Ngày hiện tại theo chuẩn ISO (yyyy-MM-dd, ví dụ: 2026-12-02)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateVnTooltip">Ngày hiện tại theo định dạng Việt Nam (dd/MM/yyyy)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarDateCnTooltip">Ngày hiện tại tiếng Trung (yyyy年M月d日)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarTimeTooltip">Giờ hiện tại theo định dạng 24h (HH:mm)</sys:String>
+    <sys:String x:Key="Str_Snippets_VarClipboardTooltip">Chèn nội dung văn bản hiện có trong Clipboard khi bung mẫu</sys:String>
+    <sys:String x:Key="Str_Snippets_VarCursorTooltip">Đặt vị trí con trỏ gõ sau khi chèn xong đoạn mẫu</sys:String>
+    <sys:String x:Key="Str_Snippets_PreviewHeader">Xem trước kết quả bung (│ = vị trí con trỏ)</sys:String>
+    <sys:String x:Key="Str_Snippets_PreviewEmpty">Nhập nội dung bên trên để xem trước kết quả bung biến...</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnUpdate">Cập nhật mẫu</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnSaveNew">Lưu mẫu mới</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnNew">Tạo mới</sys:String>
+    <sys:String x:Key="Str_Snippets_BtnDelete">Xóa mẫu</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrInvalidTrigger">Mã tắt chỉ gồm chữ cái a–z, số 0–9, '-' hoặc '_' (1–32 ký tự).</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrMissingTitle">Vui lòng nhập Tiêu đề cho đoạn mẫu.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrMissingContent">Vui lòng nhập Nội dung đoạn mẫu.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrDuplicateTrigger">Mã tắt /{0} đã tồn tại. Hãy chọn mã tắt khác hoặc chọn mẫu đó trong danh sách để cập nhật.</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgSaved">Đã lưu đoạn mẫu /{0}.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrTriggerInUse">Mã tắt /{0} đã được dùng bởi đoạn mẫu khác. Vui lòng chọn mã tắt khác.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrInvalidData">Dữ liệu đoạn mẫu chưa hợp lệ: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrSave">Không thể lưu đoạn mẫu: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgDeleted">Đã xóa đoạn mẫu /{0}.</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgNotFound">Đoạn mẫu /{0} không còn tồn tại.</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrDelete">Không thể xóa đoạn mẫu: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgComposingNew">Đang soạn đoạn mẫu mới.</sys:String>
+    <sys:String x:Key="Str_Snippets_ImportDialogTitle">Nhập kho đoạn mẫu (JSON hoặc CSV)</sys:String>
+    <sys:String x:Key="Str_Snippets_ImportFilter">Kho đoạn mẫu (*.json;*.csv)|*.json;*.csv|Tệp JSON (*.json)|*.json|Tệp CSV (*.csv)|*.csv|Tất cả tệp (*.*)|*.*</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgImported">Đã nhập {0} đoạn mẫu từ "{1}".</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgImportEmpty">Không tìm thấy đoạn mẫu hợp lệ nào trong "{0}".</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrImport">Lỗi nhập đoạn mẫu: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ExportDialogTitle">Xuất kho đoạn mẫu (JSON hoặc CSV)</sys:String>
+    <sys:String x:Key="Str_Snippets_ExportFilter">Tệp JSON (*.json)|*.json|Tệp CSV (*.csv)|*.csv</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgExported">Đã xuất {0} đoạn mẫu ra "{1}".</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrExport">Lỗi xuất đoạn mẫu: {0}</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrNoJsonPath">Không xác định được đường dẫn tệp snippets.json.</sys:String>
+    <sys:String x:Key="Str_Snippets_MsgOpenedJson">Đã mở "{0}".</sys:String>
+    <sys:String x:Key="Str_Snippets_ErrOpenJson">Không thể mở tệp snippets.json: {0}</sys:String>
+
+    <!-- Tab 4: Sandbox & Help -->
+    <sys:String x:Key="Str_Sandbox_Heading">Thử gõ &amp; Trợ giúp</sys:String>
+    <sys:String x:Key="Str_Sandbox_Subtitle">Thử gõ trực tiếp bên dưới (ví dụ: nihao, woxiangqubeijing, xi'an, lvse).</sys:String>
+    <sys:String x:Key="Str_Sandbox_BoxTitle">Ô thử gõ trực tiếp</sys:String>
+    <sys:String x:Key="Str_Sandbox_ShortcutsTitle">Bảng phím tắt nhanh</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleCnEn">Chuyển nhanh Trung ↔ Anh</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleScript">Chuyển Giản thể (简体) ↔ Phồn thể (繁體)</sys:String>
+    <sys:String x:Key="Str_Shortcut_ToggleDisplay">Chuyển chế độ Học tập (Dọc) ↔ Gọn (Ngang)</sys:String>
+    <sys:String x:Key="Str_Shortcut_Handwriting">Mở / đóng bảng viết tay chữ Hán 100% offline</sys:String>
+    <sys:String x:Key="Str_Shortcut_Voice">Mở / đóng nhập giọng nói tiếng Trung (Whisper offline)</sys:String>
+    <sys:String x:Key="Str_Shortcut_Punct">Bật / tắt dấu câu tiếng Trung (。 ， 、 《》)</sys:String>
+    <sys:String x:Key="Str_Shortcut_SelectCandidate">Chọn gợi ý đang bôi đậm hoặc theo số thứ tự</sys:String>
+    <sys:String x:Key="Str_Shortcut_PageKeys">- / = hoặc PgUp / PgDn</sys:String>
+    <sys:String x:Key="Str_Shortcut_PageDesc">Chuyển trang gợi ý trước / sau (hỗ trợ cuộn chuột)</sys:String>
+    <sys:String x:Key="Str_Shortcut_EnterEscDesc">Enter xuất chữ Latin gốc · Esc hủy chuỗi đang gõ</sys:String>
+    <sys:String x:Key="Str_Shortcut_VQuoteKeys">v thay ü · ' tách âm</sys:String>
+    <sys:String x:Key="Str_Shortcut_VQuoteDesc">Gõ lvse → 绿色 · Gõ xi'an → 西安 (không nhầm với 先)</sys:String>
+    <sys:String x:Key="Str_Shortcut_SnippetKey">/mã-tắt</sys:String>
+    <sys:String x:Key="Str_Shortcut_SnippetDesc">Gõ nhanh đoạn văn bản mẫu (Snippets), tự bung ngày/giờ/clipboard &amp; vị trí con trỏ</sys:String>
+    <sys:String x:Key="Str_Shortcut_PaletteDesc">Mở / đóng bảng tìm &amp; chèn nhanh đoạn văn bản mẫu</sys:String>
+    <sys:String x:Key="Str_Sandbox_TipsTitle">Mẹo sử dụng cùng UniKey / EVKey &amp; Cửa sổ Admin</sys:String>
+    <sys:String x:Key="Str_Sandbox_Tip1">• Khi bật chế độ gõ tiếng Trung (中), hãy tạm chuyển UniKey / EVKey sang chế độ Tiếng Anh (E) để tránh xung đột dấu tiếng Việt.</sys:String>
+    <sys:String x:Key="Str_Sandbox_Tip2">• Để gõ được trong các ứng dụng chạy quyền quản trị (Terminal Admin, Task Manager...), hãy chọn 'Chạy quyền Admin' ở tab Chung &amp; Phím tắt hoặc từ menu khay hệ thống.</sys:String>
+
+    <!-- Candidate Window -->
+    <sys:String x:Key="Str_Candidate_PrevPageTooltip">Trang trước</sys:String>
+    <sys:String x:Key="Str_Candidate_NextPageTooltip">Trang sau</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeSnippet">Mẫu</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeLearning">Học</sys:String>
+    <sys:String x:Key="Str_Candidate_ModeCompact">Gọn</sys:String>
+
+    <!-- Snippet Palette Window -->
+    <sys:String x:Key="Str_Palette_SearchPlaceholder">Tìm theo mã tắt (/sig), tiêu đề, nhóm hoặc nội dung...</sys:String>
+    <sys:String x:Key="Str_Palette_HintEscEnter">Esc đóng · Enter chèn</sys:String>
+    <sys:String x:Key="Str_Palette_Empty">Không tìm thấy đoạn mẫu phù hợp.</sys:String>
+    <sys:String x:Key="Str_Palette_PreviewHeader">XEM TRƯỚC KẾT QUẢ BUNG</sys:String>
+    <sys:String x:Key="Str_Palette_NoSelection">Chưa chọn đoạn mẫu.</sys:String>
+    <sys:String x:Key="Str_Palette_FooterHint" xml:space="preserve">↑↓ chọn · Enter / Click đúp chèn ngay · </sys:String>
+    <sys:String x:Key="Str_Palette_ResultCountFormat">{0} mẫu</sys:String>
+    <sys:String x:Key="Str_Palette_BtnInsert">Chèn ngay</sys:String>
+
+    <!-- Handwriting Window -->
+    <sys:String x:Key="Str_Handwriting_Title">✍ Viết tay chữ Hán (Offline)</sys:String>
+    <sys:String x:Key="Str_Handwriting_StrokeCountFormat">{0} nét</sys:String>
+    <sys:String x:Key="Str_Handwriting_CloseTooltip">Đóng (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_Handwriting_EmptyHint">Vẽ nét chữ Hán bằng chuột hoặc bút tại đây...</sys:String>
+    <sys:String x:Key="Str_Handwriting_NoMatchHint">Chữ Hán gợi ý sẽ hiện ở đây — bấm để chèn thẳng vào ứng dụng đang gõ.</sys:String>
+    <sys:String x:Key="Str_Handwriting_BtnUndo">↶ Hoàn tác nét</sys:String>
+    <sys:String x:Key="Str_Handwriting_BtnClear">✕ Xóa hết</sys:String>
+    <sys:String x:Key="Str_Handwriting_ShortcutHint">Phím tắt: Ctrl+Shift+H</sys:String>
+
+    <!-- Voice Window -->
+    <sys:String x:Key="Str_Voice_Title">🎙 Nhập giọng nói tiếng Trung (Offline)</sys:String>
+    <sys:String x:Key="Str_Voice_StatusNotDownloaded">Chưa tải</sys:String>
+    <sys:String x:Key="Str_Voice_StatusReady">Sẵn sàng ✓</sys:String>
+    <sys:String x:Key="Str_Voice_CloseTooltip">Đóng (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_Voice_LabelMic">Micro thu âm</sys:String>
+    <sys:String x:Key="Str_Voice_LabelModel">Model Whisper (Offline)</sys:String>
+    <sys:String x:Key="Str_Voice_ModelTiny">Tiny (~75 MB · Nhanh)</sys:String>
+    <sys:String x:Key="Str_Voice_ModelBase">Base (~142 MB · Khuyên dùng)</sys:String>
+    <sys:String x:Key="Str_Voice_ModelSmall">Small (~466 MB · Chuẩn nhất)</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadPrompt">Cần tải model Whisper 1 lần để nhận dạng offline.</sys:String>
+    <sys:String x:Key="Str_Voice_BtnDownload">⬇ Tải model</sys:String>
+    <sys:String x:Key="Str_Voice_BtnCancelDownload">Hủy tải</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadingFormat">Đang tải model Whisper {0}...</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadingPctFormat">Đang tải model Whisper {0}: {1}%</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadDoneFormat">Đã tải xong model {0}! Bạn có thể nói tiếng Trung 100% offline.</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadCanceled">Đã hủy tải model.</sys:String>
+    <sys:String x:Key="Str_Voice_DownloadErrorFormat">Lỗi tải model: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_BtnStartRecord">🎙 Bắt đầu nói tiếng Trung</sys:String>
+    <sys:String x:Key="Str_Voice_BtnStopRecord">⏹ Dừng &amp; Nhận dạng</sys:String>
+    <sys:String x:Key="Str_Voice_BtnTranscribing">⏳ Đang nhận dạng...</sys:String>
+    <sys:String x:Key="Str_Voice_HintInitial">Nhấn 'Bắt đầu nói', đọc câu tiếng Trung rồi nhấn 'Dừng &amp; Chèn'.</sys:String>
+    <sys:String x:Key="Str_Voice_HintNeedModel">Vui lòng tải model Whisper trước khi thu âm.</sys:String>
+    <sys:String x:Key="Str_Voice_HintListening">Đang nghe tiếng Trung... Hãy nói rõ rồi nhấn 'Dừng &amp; Nhận dạng'.</sys:String>
+    <sys:String x:Key="Str_Voice_HintMicErrorFormat">Không mở được micro: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_HintProcessing">Whisper đang xử lý giọng nói offline...</sys:String>
+    <sys:String x:Key="Str_Voice_HintNoSpeech">Không nghe rõ câu tiếng Trung nào. Hãy thử nói gần micro hơn.</sys:String>
+    <sys:String x:Key="Str_Voice_HintInsertedFormat">Đã chèn: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_HintDoneManual">Đã nhận dạng xong. Bấm 'Chèn chữ' để đưa vào ứng dụng.</sys:String>
+    <sys:String x:Key="Str_Voice_HintTranscribeErrorFormat">Lỗi nhận dạng: {0}</sys:String>
+    <sys:String x:Key="Str_Voice_AutoCommit">Tự động chèn khi dừng</sys:String>
+    <sys:String x:Key="Str_Voice_BtnInsert">Chèn chữ</sys:String>
+
+    <!-- System Tray & Coordinator Notifications -->
+    <sys:String x:Key="Str_Tray_ToggleCn">Bật gõ tiếng Trung (Shift / Ctrl+Space)</sys:String>
+    <sys:String x:Key="Str_Tray_Traditional">Chữ Phồn thể (繁體) (Ctrl+Shift+F)</sys:String>
+    <sys:String x:Key="Str_Tray_LearningMode">Chế độ Học tập (Đầy đủ) (Ctrl+Shift+L)</sys:String>
+    <sys:String x:Key="Str_Tray_CnPunct">Dấu câu tiếng Trung (Ctrl+.)</sys:String>
+    <sys:String x:Key="Str_Tray_QuickSkin">Đổi nhanh Skin</sys:String>
+    <sys:String x:Key="Str_Tray_Handwriting">✍ Bảng viết tay chữ Hán (Ctrl+Shift+H)</sys:String>
+    <sys:String x:Key="Str_Tray_Voice">🎙 Nhập giọng nói tiếng Trung (Ctrl+Shift+V)</sys:String>
+    <sys:String x:Key="Str_Tray_SnippetPalette">📋 Kho đoạn mẫu nhanh (Ctrl+Shift+P)</sys:String>
+    <sys:String x:Key="Str_Tray_Settings">Cài đặt...</sys:String>
+    <sys:String x:Key="Str_Tray_RestartAdmin">Khởi động lại với quyền Administrator</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Thoát</sys:String>
+    <sys:String x:Key="Str_Tray_LangCn">Trung</sys:String>
+    <sys:String x:Key="Str_Tray_LangEn">Anh</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipFormat">Pinyin-Việt IME: {0} ({1} · {2})</sys:String>
+    <sys:String x:Key="Str_Tray_InitialTooltip">Pinyin-Việt IME (EN)</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictBody">Không tìm thấy tệp từ điển 'data\pinyin_dict.db'.&#10;Vui lòng kiểm tra lại thư mục cài đặt của Pinyin Việt và thử mở lại ứng dụng.</sys:String>
+    <sys:String x:Key="Str_Msg_MissingDictTitle">Thiếu dữ liệu từ điển — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Balloon_SettingsRecoveredTitle">Đã khôi phục cài đặt</sys:String>
+    <sys:String x:Key="Str_Balloon_SettingsRecoveredBody">Tệp settings.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.</sys:String>
+    <sys:String x:Key="Str_Balloon_UserDbRecoveredTitle">Đã khôi phục dữ liệu người dùng</sys:String>
+    <sys:String x:Key="Str_Balloon_UserDbRecoveredBody">Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.</sys:String>
+    <sys:String x:Key="Str_Balloon_SnippetsRecoveredTitle">Đã khôi phục kho đoạn mẫu</sys:String>
+    <sys:String x:Key="Str_Balloon_SnippetsRecoveredBody">Tệp snippets.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorBodyFormat">Không thể khởi động Pinyin Việt:&#10;{0}</sys:String>
+    <sys:String x:Key="Str_Msg_StartupErrorTitle">Lỗi khởi động — Pinyin Việt</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningTitle">Pinyin Việt đang chạy</sys:String>
+    <sys:String x:Key="Str_Balloon_RunningBody">Nhấn Shift hoặc Ctrl+Space để chuyển Trung ↔ Anh. Click phải biểu tượng khay để mở Cài đặt.</sys:String>
+    <sys:String x:Key="Str_Balloon_MissingHandwritingTitle">Thiếu dữ liệu viết tay</sys:String>
+    <sys:String x:Key="Str_Balloon_MissingHandwritingBody">Không tìm thấy tệp 'data\handwriting_strokes.bin'.</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedTitle">Không thể gõ vào cửa sổ quyền Admin</sys:String>
+    <sys:String x:Key="Str_Balloon_UipiBlockedBody">Cửa sổ hiện tại đang chạy quyền Administrator. Click phải biểu tượng Pinyin Việt → 'Khởi động lại với quyền Administrator' để gõ.</sys:String>
+    <sys:String x:Key="Str_Balloon_AnchorResetTitle">Đã đặt lại vị trí neo</sys:String>
+    <sys:String x:Key="Str_Balloon_AnchorResetBody">Khung gợi ý sẽ tự động bám theo vị trí con trỏ văn bản.</sys:String>
+
+</ResourceDictionary>

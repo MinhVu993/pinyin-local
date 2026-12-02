@@ -25,6 +25,13 @@ public enum ThemePreference
     Dark
 }
 
+public enum UiLanguage
+{
+    Vietnamese,
+    English,
+    Chinese
+}
+
 public enum PinyinScheme
 {
     Quanpin,

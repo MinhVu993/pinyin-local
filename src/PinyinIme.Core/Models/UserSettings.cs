@@ -17,6 +17,7 @@ public sealed class UserSettings
     public ChineseScriptMode ScriptMode { get; set; } = ChineseScriptMode.Simplified;
     public CandidateDisplayMode DisplayMode { get; set; } = CandidateDisplayMode.Learning;
     public ThemePreference Theme { get; set; } = ThemePreference.System;
+    public UiLanguage UiLanguage { get; set; } = UiLanguage.Vietnamese;
     public PinyinScheme Scheme { get; set; } = PinyinScheme.Quanpin;
     public FuzzyPinyinSettings Fuzzy { get; set; } = new();
     public VoiceModelSize VoiceModel { get; set; } = VoiceModelSize.Base;
@@ -45,6 +46,7 @@ public sealed class UserSettings
         ScriptMode = ScriptMode,
         DisplayMode = DisplayMode,
         Theme = Theme,
+        UiLanguage = UiLanguage,
         Scheme = Scheme,
         Fuzzy = (Fuzzy ?? new FuzzyPinyinSettings()).Clone(),
         VoiceModel = VoiceModel,
@@ -78,6 +80,11 @@ public sealed class UserSettings
             ? Math.Clamp(PopupOpacity, MinPopupOpacity, MaxPopupOpacity)
             : DefaultPopupOpacity;
         PopupCornerRadius = Math.Clamp(PopupCornerRadius, MinPopupCornerRadius, MaxPopupCornerRadius);
+        if (!Enum.IsDefined(UiLanguage))
+        {
+            UiLanguage = UiLanguage.Vietnamese;
+        }
+
         if (!Enum.IsDefined(Scheme))
         {
             Scheme = PinyinScheme.Quanpin;
