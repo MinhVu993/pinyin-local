@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -14,7 +15,6 @@ namespace PinyinIme.Core.Storage;
 public sealed class JsonSnippetStore : ISnippetStore
 {
     private const int CurrentEnvelopeVersion = 1;
-    private const string CsvHeader = "trigger,title,content,category";
     private const string AllCategoryLabel = "Tất cả";
 
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -46,10 +46,7 @@ public sealed class JsonSnippetStore : ISnippetStore
 
         if (!File.Exists(FilePath))
         {
-            var seeded = CreateStarterSnippets(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            Array.Sort(seeded, CompareDefaultOrder);
-            WriteSnapshotAtomicNoLock(seeded);
-            _snapshot = seeded;
+            _snapshot = SeedStarterSnippetsNoLock();
             return;
         }
 
@@ -58,10 +55,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             var (items, seededFlag) = LoadExistingFile(FilePath);
             if (!seededFlag && items.Length == 0)
             {
-                var starter = CreateStarterSnippets(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-                Array.Sort(starter, CompareDefaultOrder);
-                WriteSnapshotAtomicNoLock(starter);
-                _snapshot = starter;
+                _snapshot = SeedStarterSnippetsNoLock();
             }
             else
             {
@@ -77,10 +71,7 @@ public sealed class JsonSnippetStore : ISnippetStore
                 File.Move(FilePath, backupPath);
             }
 
-            var starter = CreateStarterSnippets(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            Array.Sort(starter, CompareDefaultOrder);
-            WriteSnapshotAtomicNoLock(starter);
-            _snapshot = starter;
+            _snapshot = SeedStarterSnippetsNoLock();
             RecoveredFromCorruption = true;
             BackupFilePath = backupPath;
         }
@@ -172,7 +163,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             return Array.Empty<SnippetEntry>();
         }
 
-        var q = (query ?? string.Empty).Trim().TrimStart('/');
+        var q = (query ?? string.Empty).Trim().TrimStart('/').TrimStart();
         if (q.Length == 0)
         {
             var take = Math.Min(maxResults, snapshot.Length);
@@ -187,8 +178,8 @@ public sealed class JsonSnippetStore : ISnippetStore
         }
 
         var tier0 = new List<SnippetEntry>(4);
-        var tier1 = new List<SnippetEntry>(16);
-        var tier2 = new List<SnippetEntry>(16);
+        var tier1 = new List<SnippetEntry>(Math.Min(16, maxResults));
+        var tier2 = new List<SnippetEntry>(Math.Min(16, maxResults));
 
         // Snapshot is already sorted by UseCount DESC, UpdatedUtc DESC, Trigger ASC,
         // so collecting each tier in snapshot order preserves exact within-tier ordering.
@@ -201,9 +192,12 @@ public sealed class JsonSnippetStore : ISnippetStore
             }
             else if (item.Trigger.StartsWith(q, StringComparison.OrdinalIgnoreCase))
             {
-                tier1.Add(item);
+                if (tier1.Count < maxResults)
+                {
+                    tier1.Add(item);
+                }
             }
-            else if (MatchesSearchTerm(item, q))
+            else if (tier2.Count < maxResults && MatchesSearchTerm(item, q))
             {
                 tier2.Add(item);
             }
@@ -254,17 +248,9 @@ public sealed class JsonSnippetStore : ISnippetStore
             return null;
         }
 
-        var trimmedId = id.Trim();
         var snapshot = _snapshot;
-        for (var i = 0; i < snapshot.Length; i++)
-        {
-            if (string.Equals(snapshot[i].Id, trimmedId, StringComparison.OrdinalIgnoreCase))
-            {
-                return snapshot[i];
-            }
-        }
-
-        return null;
+        var index = FindIndexById(snapshot, id.Trim());
+        return index >= 0 ? snapshot[index] : null;
     }
 
     /// <inheritdoc />
@@ -277,15 +263,8 @@ public sealed class JsonSnippetStore : ISnippetStore
         }
 
         var snapshot = _snapshot;
-        for (var i = 0; i < snapshot.Length; i++)
-        {
-            if (string.Equals(snapshot[i].Trigger, normalized, StringComparison.OrdinalIgnoreCase))
-            {
-                return snapshot[i];
-            }
-        }
-
-        return null;
+        var index = FindIndexByTrigger(snapshot, normalized);
+        return index >= 0 ? snapshot[index] : null;
     }
 
     /// <inheritdoc />
@@ -323,18 +302,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             var list = new List<SnippetEntry>(current.Length + 1);
             list.AddRange(current);
 
-            var existingByIdIndex = -1;
-            if (requestedId.Length > 0)
-            {
-                for (var i = 0; i < list.Count; i++)
-                {
-                    if (string.Equals(list[i].Id, requestedId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        existingByIdIndex = i;
-                        break;
-                    }
-                }
-            }
+            var existingByIdIndex = requestedId.Length > 0 ? FindIndexById(list, requestedId) : -1;
 
             SnippetEntry persisted;
             if (existingByIdIndex >= 0)
@@ -349,14 +317,13 @@ public sealed class JsonSnippetStore : ISnippetStore
                 }
 
                 var existing = list[existingByIdIndex];
-                var useCount = entry.UseCount > 0 ? entry.UseCount : existing.UseCount;
                 persisted = new SnippetEntry(
                     Id: existing.Id,
                     Trigger: normalizedTrigger,
                     Title: title,
                     Content: content,
                     Category: category,
-                    UseCount: useCount,
+                    UseCount: Math.Max(existing.UseCount, entry.UseCount),
                     UpdatedUtc: updatedUtc);
                 list[existingByIdIndex] = persisted;
             }
@@ -410,16 +377,7 @@ public sealed class JsonSnippetStore : ISnippetStore
         lock (_writeLock)
         {
             var current = _snapshot;
-            var index = -1;
-            for (var i = 0; i < current.Length; i++)
-            {
-                if (string.Equals(current[i].Id, trimmedId, StringComparison.OrdinalIgnoreCase))
-                {
-                    index = i;
-                    break;
-                }
-            }
-
+            var index = FindIndexById(current, trimmedId);
             if (index < 0)
             {
                 return false;
@@ -456,16 +414,7 @@ public sealed class JsonSnippetStore : ISnippetStore
         lock (_writeLock)
         {
             var current = _snapshot;
-            var index = -1;
-            for (var i = 0; i < current.Length; i++)
-            {
-                if (string.Equals(current[i].Id, trimmedId, StringComparison.OrdinalIgnoreCase))
-                {
-                    index = i;
-                    break;
-                }
-            }
-
+            var index = FindIndexById(current, trimmedId);
             if (index < 0)
             {
                 return;
@@ -476,7 +425,7 @@ public sealed class JsonSnippetStore : ISnippetStore
             var existing = nextSnapshot[index];
             nextSnapshot[index] = existing with
             {
-                UseCount = existing.UseCount + 1,
+                UseCount = existing.UseCount < int.MaxValue ? existing.UseCount + 1 : int.MaxValue,
                 UpdatedUtc = timestamp
             };
 
@@ -489,12 +438,17 @@ public sealed class JsonSnippetStore : ISnippetStore
     /// <inheritdoc />
     public int ImportJson(string jsonContent)
     {
-        if (string.IsNullOrWhiteSpace(jsonContent))
+        if (string.IsNullOrEmpty(jsonContent))
         {
             return 0;
         }
 
         var content = StripBom(jsonContent);
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return 0;
+        }
+
         using var doc = JsonDocument.Parse(content);
 
         JsonElement itemsElement;
@@ -540,19 +494,24 @@ public sealed class JsonSnippetStore : ISnippetStore
     /// <inheritdoc />
     public int ImportCsv(string csvContent)
     {
-        if (string.IsNullOrWhiteSpace(csvContent))
+        if (string.IsNullOrEmpty(csvContent))
         {
             return 0;
         }
 
         var content = StripBom(csvContent);
-        var records = ParseCsvRecords(content);
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return 0;
+        }
+
+        var records = SnippetCsvCodec.ParseRecords(content);
         if (records.Count == 0)
         {
             return 0;
         }
 
-        var startIndex = IsCsvHeaderRow(records[0]) ? 1 : 0;
+        var startIndex = SnippetCsvCodec.IsHeaderRow(records[0]) ? 1 : 0;
         var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var candidates = new List<ImportedSnippetCandidate>();
 
@@ -587,24 +546,15 @@ public sealed class JsonSnippetStore : ISnippetStore
     /// <inheritdoc />
     public string ExportCsv()
     {
-        var snapshot = _snapshot;
-        var sb = new StringBuilder(64 + snapshot.Length * 96);
-        sb.Append(CsvHeader).Append("\r\n");
+        return SnippetCsvCodec.Serialize(_snapshot);
+    }
 
-        for (var i = 0; i < snapshot.Length; i++)
-        {
-            var item = snapshot[i];
-            AppendCsvField(sb, item.Trigger);
-            sb.Append(',');
-            AppendCsvField(sb, item.Title);
-            sb.Append(',');
-            AppendCsvField(sb, item.Content);
-            sb.Append(',');
-            AppendCsvField(sb, item.Category);
-            sb.Append("\r\n");
-        }
-
-        return sb.ToString();
+    private SnippetEntry[] SeedStarterSnippetsNoLock()
+    {
+        var starter = CreateStarterSnippets(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        Array.Sort(starter, CompareDefaultOrder);
+        WriteSnapshotAtomicNoLock(starter);
+        return starter;
     }
 
     private int MergeCandidatesAtomic(List<ImportedSnippetCandidate> candidates)
@@ -910,7 +860,7 @@ public sealed class JsonSnippetStore : ISnippetStore
 
     private static string CreateUniqueBackupPath(string originalPath)
     {
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
         var baseBackup = $"{originalPath}.bak.{timestamp}";
         if (!File.Exists(baseBackup))
         {
@@ -960,11 +910,24 @@ public sealed class JsonSnippetStore : ISnippetStore
         }
     }
 
-    private static int FindIndexByTrigger(List<SnippetEntry> list, string normalizedTrigger)
+    private static int FindIndexById(IReadOnlyList<SnippetEntry> items, string trimmedId)
     {
-        for (var i = 0; i < list.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
-            if (string.Equals(list[i].Trigger, normalizedTrigger, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(items[i].Id, trimmedId, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindIndexByTrigger(IReadOnlyList<SnippetEntry> items, string normalizedTrigger)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (string.Equals(items[i].Trigger, normalizedTrigger, StringComparison.OrdinalIgnoreCase))
             {
                 return i;
             }
@@ -1025,137 +988,6 @@ public sealed class JsonSnippetStore : ISnippetStore
         => text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
 
     private static string NewId() => Guid.NewGuid().ToString("N");
-
-    private static void AppendCsvField(StringBuilder sb, string value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return;
-        }
-
-        var needsQuoting = false;
-        for (var i = 0; i < value.Length; i++)
-        {
-            if (value[i] is ',' or '"' or '\r' or '\n')
-            {
-                needsQuoting = true;
-                break;
-            }
-        }
-
-        if (!needsQuoting)
-        {
-            sb.Append(value);
-            return;
-        }
-
-        sb.Append('"');
-        for (var i = 0; i < value.Length; i++)
-        {
-            var ch = value[i];
-            if (ch == '"')
-            {
-                sb.Append("\"\"");
-            }
-            else
-            {
-                sb.Append(ch);
-            }
-        }
-
-        sb.Append('"');
-    }
-
-    private static bool IsCsvHeaderRow(IReadOnlyList<string> row)
-    {
-        if (row.Count < 3)
-        {
-            return false;
-        }
-
-        return string.Equals(row[0].Trim(), "trigger", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(row[1].Trim(), "title", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(row[2].Trim(), "content", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static List<List<string>> ParseCsvRecords(string csv)
-    {
-        var rows = new List<List<string>>();
-        var currentRow = new List<string>();
-        var field = new StringBuilder();
-        var inQuotes = false;
-        var fieldWasQuoted = false;
-
-        for (var i = 0; i < csv.Length; i++)
-        {
-            var ch = csv[i];
-            if (inQuotes)
-            {
-                if (ch == '"')
-                {
-                    if (i + 1 < csv.Length && csv[i + 1] == '"')
-                    {
-                        field.Append('"');
-                        i++;
-                    }
-                    else
-                    {
-                        inQuotes = false;
-                    }
-                }
-                else
-                {
-                    field.Append(ch);
-                }
-
-                continue;
-            }
-
-            if (ch == '"' && field.Length == 0 && !fieldWasQuoted)
-            {
-                inQuotes = true;
-                fieldWasQuoted = true;
-                continue;
-            }
-
-            if (ch == ',')
-            {
-                currentRow.Add(field.ToString());
-                field.Clear();
-                fieldWasQuoted = false;
-                continue;
-            }
-
-            if (ch is '\r' or '\n')
-            {
-                if (ch == '\r' && i + 1 < csv.Length && csv[i + 1] == '\n')
-                {
-                    i++;
-                }
-
-                if (currentRow.Count > 0 || field.Length > 0 || fieldWasQuoted)
-                {
-                    currentRow.Add(field.ToString());
-                    rows.Add(currentRow);
-                    currentRow = new List<string>();
-                    field.Clear();
-                    fieldWasQuoted = false;
-                }
-
-                continue;
-            }
-
-            field.Append(ch);
-        }
-
-        if (currentRow.Count > 0 || field.Length > 0 || fieldWasQuoted)
-        {
-            currentRow.Add(field.ToString());
-            rows.Add(currentRow);
-        }
-
-        return rows;
-    }
 
     private sealed record SnippetEnvelope(int Version, bool Seeded, SnippetEntry[] Items);
 

@@ -252,19 +252,34 @@ public static class SnippetExpander
             return string.Empty;
         }
 
-        var normalized = NormalizeLineEndings(raw);
-        if (normalized.Length <= MaxClipboardLength)
+        var capacity = Math.Min(raw.Length, MaxClipboardLength);
+        var sb = new StringBuilder(capacity);
+        var i = 0;
+
+        for (; i < raw.Length && sb.Length < MaxClipboardLength; i++)
         {
-            return normalized;
+            var ch = raw[i];
+            if (ch == '\r')
+            {
+                if (i + 1 < raw.Length && raw[i + 1] == '\n')
+                {
+                    i++;
+                }
+
+                sb.Append('\n');
+            }
+            else
+            {
+                sb.Append(ch);
+            }
         }
 
-        var cut = MaxClipboardLength;
-        if (char.IsHighSurrogate(normalized[cut - 1]))
+        if (i < raw.Length && sb.Length == MaxClipboardLength && char.IsHighSurrogate(sb[^1]))
         {
-            cut--;
+            sb.Length--;
         }
 
-        return normalized[..cut];
+        return sb.ToString();
     }
 
     private static string ConvertScript(string part, ChineseScriptMode scriptMode, IScriptConverter? scriptConverter)
@@ -292,3 +307,4 @@ public static class SnippetExpander
         Cursor
     }
 }
+

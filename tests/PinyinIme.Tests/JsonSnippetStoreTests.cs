@@ -173,11 +173,13 @@ public sealed class JsonSnippetStoreTests : IDisposable
     // -------------------------------------------------------------------------
 
     [Theory]
+    [InlineData("")]
     [InlineData("{ broken json")]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("12345")]
     [InlineData("{}")]
+    [InlineData("""{ "version": 1, "seeded": "yes", "items": [] }""")]
     [InlineData("""{ "version": 1, "seeded": true, "items": "not-an-array" }""")]
     public void CorruptFile_BacksUpOriginalCreatesCleanSeededStoreAndSetsFlags(string corruptText)
     {
@@ -255,6 +257,20 @@ public sealed class JsonSnippetStoreTests : IDisposable
             Category: longCategory));
         Assert.Equal(32, withLongCat.Category.Length);
 
+        // Surrogate pair straddling MaxTitleLength (120) or MaxCategoryLength (32) must not be split
+        var surrogateTitle = new string('a', 119) + "😀tail";
+        var surrogateCategory = new string('c', 31) + "😀tail";
+        var surrogateSaved = store.Upsert(new SnippetEntry(
+            Id: "",
+            Trigger: "surrtest",
+            Title: surrogateTitle,
+            Content: "Content",
+            Category: surrogateCategory));
+        Assert.Equal(119, surrogateSaved.Title.Length);
+        Assert.False(char.IsHighSurrogate(surrogateSaved.Title[^1]));
+        Assert.Equal(31, surrogateSaved.Category.Length);
+        Assert.False(char.IsHighSurrogate(surrogateSaved.Category[^1]));
+
         // Verify persistence and lookup helpers
         var reloaded = new JsonSnippetStore(path);
         Assert.Equal(saved, reloaded.GetById(saved.Id));
@@ -312,6 +328,46 @@ public sealed class JsonSnippetStoreTests : IDisposable
         // Store state remains intact after rejected collision
         Assert.Equal("hello", store.GetById(hi.Id)!.Trigger);
         Assert.Equal("Cảm ơn đối tác", store.GetByTrigger("thx")!.Title);
+    }
+
+    [Fact]
+    public void Upsert_ExistingIdWithStaleLowerUseCount_PreservesHigherStoredUseCount()
+    {
+        var store = new JsonSnippetStore(CreateTempPath());
+        var hi = store.GetByTrigger("hi")!;
+
+        for (var i = 0; i < 5; i++)
+        {
+            store.RecordUse(hi.Id, utcSeconds: 1_700_000_000 + i);
+        }
+
+        // Simulate stale UI edit snapshot with older UseCount = 2
+        var updated = store.Upsert(new SnippetEntry(
+            Id: hi.Id,
+            Trigger: hi.Trigger,
+            Title: "Edited title",
+            Content: hi.Content,
+            Category: hi.Category,
+            UseCount: 2,
+            UpdatedUtc: 1_700_000_500));
+
+        Assert.Equal(5, updated.UseCount);
+        Assert.Equal(5, store.GetById(hi.Id)!.UseCount);
+    }
+
+    [Fact]
+    public void RecordUse_AtIntMaxValue_SaturatesWithoutOverflow()
+    {
+        var path = CreateTempPath();
+        File.WriteAllText(path, """{ "version": 1, "seeded": true, "items": [] }""", new UTF8Encoding(false));
+        var store = new JsonSnippetStore(path);
+
+        var saved = store.Upsert(new SnippetEntry("", "maxuse", "Max", "Body", UseCount: int.MaxValue));
+        store.RecordUse(saved.Id, utcSeconds: 1_700_000_999);
+
+        var after = store.GetById(saved.Id)!;
+        Assert.Equal(int.MaxValue, after.UseCount);
+        Assert.Equal(1_700_000_999, after.UpdatedUtc);
     }
 
     [Fact]
@@ -471,6 +527,11 @@ public sealed class JsonSnippetStoreTests : IDisposable
         var topTwo = store.SearchForCommand(" / ", maxResults: 2);
         Assert.Equal(new[] { containsTrigger.Trigger, prefixHigh.Trigger }, topTwo.Select(x => x.Trigger).ToArray());
         Assert.Empty(store.SearchForCommand("hi", maxResults: 0));
+
+        // Leading slash followed by whitespace trims cleanly to match trigger
+        var spacedSlash = store.SearchForCommand("/ hi", maxResults: 3);
+        Assert.Equal(exact.Trigger, spacedSlash[0].Trigger);
+        Assert.Equal(3, spacedSlash.Count);
     }
 
     // -------------------------------------------------------------------------
@@ -536,10 +597,52 @@ public sealed class JsonSnippetStoreTests : IDisposable
         Assert.Equal(8, reloaded.GetAll().Count);
         Assert.Equal("Chào mới", reloaded.GetByTrigger("hi")!.Title);
 
-        // Empty / whitespace JSON returns 0; malformed JSON throws JsonException without altering store
+        // Empty / whitespace / BOM-only JSON returns 0; malformed JSON throws JsonException without altering store
         Assert.Equal(0, target.ImportJson("   "));
+        Assert.Equal(0, target.ImportJson("\uFEFF"));
+        Assert.Equal(0, target.ImportJson("\uFEFF   "));
         Assert.ThrowsAny<JsonException>(() => target.ImportJson("{ invalid json"));
         Assert.Equal(8, target.GetAll().Count);
+    }
+
+    [Fact]
+    public void ImportJsonAndCsv_DuplicateTriggersWithinSingleBatch_LastWriteWinsWithoutDuplicates()
+    {
+        var path = CreateTempPath();
+        File.WriteAllText(path, """{ "version": 1, "seeded": true, "items": [] }""", new UTF8Encoding(false));
+        var store = new JsonSnippetStore(path);
+
+        var dupJson = """
+            [
+              { "trigger": "dup", "title": "First", "content": "Body 1", "category": "Cat1" },
+              { "trigger": "/DUP", "title": "Second", "content": "Body 2", "category": "Cat2" }
+            ]
+            """;
+
+        var jsonCount = store.ImportJson(dupJson);
+        Assert.Equal(2, jsonCount);
+        Assert.Single(store.GetAll());
+        var afterJson = store.GetByTrigger("dup")!;
+        Assert.Equal("Second", afterJson.Title);
+        Assert.Equal("Body 2", afterJson.Content);
+        Assert.Equal("Cat2", afterJson.Category);
+
+        var dupCsv = """
+            trigger,title,content,category
+            csvdup,First Csv,Csv Body 1,C1
+            /CSVDUP,Last Csv,Csv Body 2,C2
+            """;
+
+        var csvCount = store.ImportCsv(dupCsv);
+        Assert.Equal(2, csvCount);
+        Assert.Equal(2, store.GetAll().Count);
+        var afterCsv = store.GetByTrigger("csvdup")!;
+        Assert.Equal("Last Csv", afterCsv.Title);
+        Assert.Equal("Csv Body 2", afterCsv.Content);
+        Assert.Equal("C2", afterCsv.Category);
+
+        Assert.Equal(0, store.ImportCsv("\uFEFF"));
+        Assert.Equal(0, store.ImportCsv("\uFEFF   "));
     }
 
     // -------------------------------------------------------------------------

@@ -186,6 +186,45 @@ public sealed class SnippetExpanderTests
         var graphemes = SnippetExpander.Expand("Hi {cursor}😀𠀀e\u0302中", SampleNow, ChineseScriptMode.Simplified);
         Assert.Equal("Hi 😀𠀀e\u0302中", graphemes.Text);
         Assert.Equal(4, graphemes.CursorLeftSteps);
+
+        // Cursor at very start and cursor alone
+        var atStart = SnippetExpander.Expand("{cursor}abc", SampleNow, ChineseScriptMode.Simplified);
+        Assert.Equal("abc", atStart.Text);
+        Assert.Equal(3, atStart.CursorLeftSteps);
+
+        var alone = SnippetExpander.Expand("{cursor}", SampleNow, ChineseScriptMode.Simplified);
+        Assert.Equal(string.Empty, alone.Text);
+        Assert.Equal(0, alone.CursorLeftSteps);
+    }
+
+    [Fact]
+    public void Expand_TokensAfterCursorExpandIntoSuffixAndAreCountedInCursorLeftSteps()
+    {
+        var result = SnippetExpander.Expand(
+            "Prefix:{cursor} {date} {time} {clipboard}",
+            SampleNow,
+            ChineseScriptMode.Simplified,
+            clipboardProvider: () => "OK😀");
+
+        // Suffix is " 2026-03-05 08:07 OK😀" -> 1 + 10 + 1 + 5 + 1 + 2 + 1 (emoji) = 21 text elements
+        Assert.Equal("Prefix: 2026-03-05 08:07 OK😀", result.Text);
+        Assert.Equal(21, result.CursorLeftSteps);
+    }
+
+    [Fact]
+    public void Expand_ClipboardWithCrLfAndSurrogateAtCapBoundary_NormalizesAndClampsBoundedly()
+    {
+        // "a\r\n" -> 2 chars ("a\n"), + 1997 'x' -> 1999 chars, + "😀" -> index 1999 is high surrogate, must clamp to 1999
+        var raw = "a\r\n" + new string('x', 1997) + "😀" + new string('z', 5000);
+        var result = SnippetExpander.Expand(
+            "{clipboard}",
+            SampleNow,
+            ChineseScriptMode.Simplified,
+            clipboardProvider: () => raw);
+
+        Assert.Equal(1999, result.Text.Length);
+        Assert.StartsWith("a\nx", result.Text, StringComparison.Ordinal);
+        Assert.Equal('x', result.Text[^1]);
     }
 
     // -------------------------------------------------------------------------
