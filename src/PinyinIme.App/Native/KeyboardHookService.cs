@@ -118,9 +118,16 @@ public sealed class KeyboardHookService : IDisposable
                     CapsLockOn: capsLockOn,
                     TimestampMs: Environment.TickCount64);
 
-                if (KeyIntercepted?.Invoke(imeEvent) == true)
+                try
                 {
-                    return (IntPtr)1;
+                    if (KeyIntercepted?.Invoke(imeEvent) == true)
+                    {
+                        return (IntPtr)1;
+                    }
+                }
+                catch
+                {
+                    // Fail open so low-level keyboard input is never blocked or unhooked.
                 }
             }
         }
@@ -128,7 +135,7 @@ public sealed class KeyboardHookService : IDisposable
         return Win32Native.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
     }
 
-    private static bool IsKeyDown(int vk) => (Win32Native.GetKeyState(vk) & 0x8000) != 0;
+    private static bool IsKeyDown(int vk) => (Win32Native.GetAsyncKeyState(vk) & 0x8000) != 0;
 
     private static bool IsKeyToggled(int vk) => (Win32Native.GetKeyState(vk) & 0x0001) != 0;
 

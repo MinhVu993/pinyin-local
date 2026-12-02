@@ -4,11 +4,11 @@ namespace PinyinIme.App.Native;
 
 public sealed class UnicodeTextInjector
 {
-    public void SendText(string text)
+    public bool SendText(string text)
     {
         if (string.IsNullOrEmpty(text))
         {
-            return;
+            return true;
         }
 
         var inputs = new Win32Native.INPUT[text.Length * 2];
@@ -49,6 +49,7 @@ public sealed class UnicodeTextInjector
             };
         }
 
-        Win32Native.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32Native.INPUT>());
+        var sent = Win32Native.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32Native.INPUT>());
+        return sent == (uint)inputs.Length;
     }
 }

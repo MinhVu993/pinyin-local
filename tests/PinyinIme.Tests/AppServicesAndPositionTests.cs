@@ -263,4 +263,21 @@ public sealed class AppServicesAndPositionTests : IDisposable
             new RectDip(-1950, 300, 2, 20), popup, workArea);
         Assert.Equal(new PointDip(-1920, 326), clampedLeft);
     }
+
+    [Fact]
+    public void PopupPositionCalculator_TopEdgeAndOversizedPopup_ClampsToWorkAreaTopAndLeft()
+    {
+        // Flipped above caret near top of small work area -> clamps Y to workArea.Top
+        var smallWorkArea = new RectDip(100, 50, 400, 200);
+        var caretNearMiddle = new RectDip(150, 140, 2, 20); // Bottom = 160; 160 + 6 + 180 = 346 > 250; flip = 140 - 6 - 180 = -46 < 50
+        var tallPopup = new SizeDip(320, 180);
+
+        var flippedClamped = PopupPositionCalculator.ComputeWindowTopLeft(caretNearMiddle, tallPopup, smallWorkArea);
+        Assert.Equal(new PointDip(150, 50), flippedClamped);
+
+        // Popup larger than entire work area -> clamps to (workArea.Left, workArea.Top)
+        var oversizedPopup = new SizeDip(600, 350);
+        var oversizedClamped = PopupPositionCalculator.ComputeWindowTopLeft(caretNearMiddle, oversizedPopup, smallWorkArea);
+        Assert.Equal(new PointDip(100, 50), oversizedClamped);
+    }
 }

@@ -9,7 +9,7 @@ public sealed class SingleInstanceGuard : IDisposable
     private readonly EventWaitHandle? _showSettingsEvent;
     private readonly ManualResetEvent? _stopEvent;
     private readonly Thread? _listenerThread;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public bool IsPrimaryInstance { get; }
 
@@ -59,10 +59,19 @@ public sealed class SingleInstanceGuard : IDisposable
         }
 
         WaitHandle[] handles = [_showSettingsEvent, _stopEvent];
-        while (true)
+        while (!_disposed)
         {
-            var signaled = WaitHandle.WaitAny(handles);
-            if (signaled == 1)
+            int signaled;
+            try
+            {
+                signaled = WaitHandle.WaitAny(handles);
+            }
+            catch (ObjectDisposedException)
+            {
+                break;
+            }
+
+            if (signaled == 1 || _disposed)
             {
                 break;
             }

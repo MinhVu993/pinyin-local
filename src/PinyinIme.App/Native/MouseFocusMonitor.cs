@@ -93,7 +93,14 @@ public sealed class MouseFocusMonitor : IDisposable
 
         if (hwnd != IntPtr.Zero && hwnd != _excludedHwnd)
         {
-            FocusOrOutsideClickLost?.Invoke();
+            try
+            {
+                FocusOrOutsideClickLost?.Invoke();
+            }
+            catch
+            {
+                // Fail open so WinEvent callbacks never crash the app.
+            }
         }
     }
 
@@ -107,7 +114,14 @@ public sealed class MouseFocusMonitor : IDisposable
                 var ms = Marshal.PtrToStructure<Win32Native.MSLLHOOKSTRUCT>(lParam);
                 if (!IsPointInsideExcludedWindow(ms.pt))
                 {
-                    FocusOrOutsideClickLost?.Invoke();
+                    try
+                    {
+                        FocusOrOutsideClickLost?.Invoke();
+                    }
+                    catch
+                    {
+                        // Fail open so low-level mouse hook never stalls or unhooks.
+                    }
                 }
             }
         }
