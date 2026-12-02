@@ -74,13 +74,15 @@ public partial class App : System.Windows.Application
 
     private bool ReacquireSingleInstanceAfterCancel()
     {
-        _singleInstanceGuard = new SingleInstanceGuard();
-        if (_singleInstanceGuard.IsPrimaryInstance)
+        var guard = new SingleInstanceGuard();
+        if (guard.IsPrimaryInstance)
         {
+            _singleInstanceGuard = guard;
             _singleInstanceGuard.ShowSettingsRequested += OnShowSettingsRequested;
             return true;
         }
 
+        guard.Dispose();
         return false;
     }
 }

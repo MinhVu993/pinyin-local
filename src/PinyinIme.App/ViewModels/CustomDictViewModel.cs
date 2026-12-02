@@ -131,9 +131,15 @@ public sealed class CustomDictViewModel : ObservableObject
             }
         }
 
-        if (reselect is not null && !ReferenceEquals(SelectedWord, reselect))
+        if (reselect is not null && !ReferenceEquals(_selectedWord, reselect))
         {
             _selectedWord = reselect;
+            OnPropertyChanged(nameof(SelectedWord));
+            DeleteSelectedCommand.RaiseCanExecuteChanged();
+        }
+        else if (reselect is null && _selectedWord is not null)
+        {
+            _selectedWord = null;
             OnPropertyChanged(nameof(SelectedWord));
             DeleteSelectedCommand.RaiseCanExecuteChanged();
         }
@@ -279,9 +285,10 @@ public sealed class CustomDictViewModel : ObservableObject
 
         try
         {
+            var totalCount = _userLexicon.GetAllCustomWords().Count;
             var csvContent = _userLexicon.ExportCustomWordsCsv();
             File.WriteAllText(dialog.FileName, csvContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            StatusMessage = $"Đã xuất {Words.Count} từ ra \"{Path.GetFileName(dialog.FileName)}\".";
+            StatusMessage = $"Đã xuất {totalCount} từ ra \"{Path.GetFileName(dialog.FileName)}\".";
         }
         catch (Exception ex)
         {

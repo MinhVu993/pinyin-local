@@ -93,66 +93,79 @@ public sealed class ImeCoordinator : IDisposable
             "PinyinIme",
             "user_data.db");
 
-        _dictionary = new DictionaryRepository(dictPath);
-        _userLexicon = new UserLexiconStore(userDbPath);
-        _scriptConverter = new ScriptConverter();
-
-        var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
-        _inputSession = new InputSession(
-            candidateEngine,
-            new PunctuationMapper(),
-            _settings,
-            InputLanguageMode.Chinese);
-
-        if (_settings.ScriptMode == ChineseScriptMode.Traditional)
+        try
         {
-            WarmUpTraditionalConverter();
+            _dictionary = new DictionaryRepository(dictPath);
+            _userLexicon = new UserLexiconStore(userDbPath);
+            _scriptConverter = new ScriptConverter();
+
+            var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
+            _inputSession = new InputSession(
+                candidateEngine,
+                new PunctuationMapper(),
+                _settings,
+                InputLanguageMode.Chinese);
+
+            if (_settings.ScriptMode == ChineseScriptMode.Traditional)
+            {
+                WarmUpTraditionalConverter();
+            }
+
+            _learningTask = Task.Run(ConsumeLearningQueueAsync);
+
+            _candidateWindow = new CandidateWindow();
+            var candidateHwnd = new WindowInteropHelper(_candidateWindow).EnsureHandle();
+            _candidateWindow.CandidateClicked += OnCandidateClicked;
+            _candidateWindow.PageChanged += OnCandidatePageChanged;
+            _candidateWindow.AnchorDragged += OnCandidateAnchorDragged;
+
+            _trayIcon = new TrayIconController();
+            _trayIcon.ToggleLanguageRequested += OnToggleLanguageRequested;
+            _trayIcon.ToggleScriptRequested += OnToggleScriptRequested;
+            _trayIcon.ToggleDisplayModeRequested += OnToggleDisplayModeRequested;
+            _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
+            _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
+            _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
+            _trayIcon.ExitRequested += _requestShutdown;
+            _trayIcon.UpdateState(
+                _inputSession.LanguageMode,
+                _settings.ScriptMode,
+                _settings.DisplayMode,
+                _settings.ChinesePunctuation);
+
+            if (settingsRecovered)
+            {
+                _trayIcon.ShowBalloon(
+                    "Đã khôi phục cài đặt",
+                    "Tệp settings.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
+            }
+
+            if (_userLexicon.RecoveredFromCorruption)
+            {
+                _trayIcon.ShowBalloon(
+                    "Đã khôi phục dữ liệu người dùng",
+                    "Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.");
+            }
+
+            _focusMonitor.SetExcludedWindowHandle(candidateHwnd);
+            _focusMonitor.FocusOrOutsideClickLost += OnFocusOrOutsideClickLost;
+            _focusMonitor.Start();
+
+            _keyboardHook.KeyIntercepted += OnKeyIntercepted;
+            _keyboardHook.Install();
+
+            return true;
         }
-
-        _learningTask = Task.Run(ConsumeLearningQueueAsync);
-
-        _candidateWindow = new CandidateWindow();
-        var candidateHwnd = new WindowInteropHelper(_candidateWindow).EnsureHandle();
-        _candidateWindow.CandidateClicked += OnCandidateClicked;
-        _candidateWindow.PageChanged += OnCandidatePageChanged;
-        _candidateWindow.AnchorDragged += OnCandidateAnchorDragged;
-
-        _trayIcon = new TrayIconController();
-        _trayIcon.ToggleLanguageRequested += OnToggleLanguageRequested;
-        _trayIcon.ToggleScriptRequested += OnToggleScriptRequested;
-        _trayIcon.ToggleDisplayModeRequested += OnToggleDisplayModeRequested;
-        _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
-        _trayIcon.OpenSettingsRequested += OpenSettingsWindow;
-        _trayIcon.RestartAsAdminRequested += RestartAsAdministrator;
-        _trayIcon.ExitRequested += _requestShutdown;
-        _trayIcon.UpdateState(
-            _inputSession.LanguageMode,
-            _settings.ScriptMode,
-            _settings.DisplayMode,
-            _settings.ChinesePunctuation);
-
-        if (settingsRecovered)
+        catch (Exception ex)
         {
-            _trayIcon.ShowBalloon(
-                "Đã khôi phục cài đặt",
-                "Tệp settings.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
+            Dispose();
+            System.Windows.MessageBox.Show(
+                $"Không thể khởi động Pinyin Việt:\n{ex.Message}",
+                "Lỗi khởi động — Pinyin Việt",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
         }
-
-        if (_userLexicon.RecoveredFromCorruption)
-        {
-            _trayIcon.ShowBalloon(
-                "Đã khôi phục dữ liệu người dùng",
-                "Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.");
-        }
-
-        _focusMonitor.SetExcludedWindowHandle(candidateHwnd);
-        _focusMonitor.FocusOrOutsideClickLost += OnFocusOrOutsideClickLost;
-        _focusMonitor.Start();
-
-        _keyboardHook.KeyIntercepted += OnKeyIntercepted;
-        _keyboardHook.Install();
-
-        return true;
     }
 
     public void ShowStartupBalloon()

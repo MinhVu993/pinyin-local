@@ -14,8 +14,8 @@
         UseLayoutRounding="True">
 
     <Window.Resources>
-        <!-- Sidebar Nav Button Style -->
-        <Style x:Key="NavItemButtonStyle" TargetType="Button">
+        <!-- Sidebar Nav RadioButton Style -->
+        <Style x:Key="NavItemButtonStyle" TargetType="RadioButton">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource ImeSubTextBrush}" />
             <Setter Property="BorderThickness" Value="0" />
@@ -28,7 +28,7 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
+                    <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Bd"
                                 Background="{TemplateBinding Background}"
                                 CornerRadius="7"
@@ -53,7 +53,7 @@
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="Tag" Value="True">
+                            <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
                                 <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
                                 <Setter Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
@@ -61,13 +61,146 @@
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
-                                    <Condition Property="Tag" Value="False" />
+                                    <Condition Property="IsChecked" Value="False" />
                                     <Condition Property="IsMouseOver" Value="True" />
                                 </MultiTrigger.Conditions>
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
                                 <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
                             </MultiTrigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Fluent Dark/Light-aware ComboBox Style -->
+        <Style x:Key="ImeComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Margin="3,1"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBd" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBd" Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ImeComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Background" Value="{DynamicResource ImeSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ImeTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ImeBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontFamily" Value="{StaticResource ImeUiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="10,0,28,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ImeComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid SnapsToDevicePixels="True">
+                            <ToggleButton x:Name="DropDownToggle"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Focusable="False"
+                                          ClickMode="Press"
+                                          Background="{TemplateBinding Background}"
+                                          BorderBrush="{TemplateBinding BorderBrush}"
+                                          BorderThickness="{TemplateBinding BorderThickness}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="ToggleBd"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="6"
+                                                SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="28" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1"
+                                                      Data="M 0 0 L 4 4 L 8 0"
+                                                      Stroke="{DynamicResource ImeSubTextBrush}"
+                                                      StrokeThickness="1.5"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ToggleBd" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="ToggleBd" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <ContentPresenter x:Name="ContentSite"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                              Margin="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left" />
+
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Fade"
+                                   VerticalOffset="4">
+                                <Border MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Background="{DynamicResource ImeSurfaceBrush}"
+                                        BorderBrush="{DynamicResource ImeBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="0,3"
+                                        SnapsToDevicePixels="True">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="12"
+                                                          ShadowDepth="3"
+                                                          Direction="270"
+                                                          Opacity="0.85"
+                                                          Color="{DynamicResource ImeShadowColor}" />
+                                    </Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -206,26 +339,30 @@
 
                 <!-- Navigation Buttons -->
                 <StackPanel VerticalAlignment="Top">
-                    <Button Content="Chung &amp; Phím tắt"
-                            Style="{StaticResource NavItemButtonStyle}"
-                            Tag="{Binding IsGeneralTab}"
-                            Command="{Binding SelectTabCommand}"
-                            CommandParameter="0" />
-                    <Button Content="Giao diện"
-                            Style="{StaticResource NavItemButtonStyle}"
-                            Tag="{Binding IsAppearanceTab}"
-                            Command="{Binding SelectTabCommand}"
-                            CommandParameter="1" />
-                    <Button Content="Từ điển cá nhân"
-                            Style="{StaticResource NavItemButtonStyle}"
-                            Tag="{Binding IsCustomDictTab}"
-                            Command="{Binding SelectTabCommand}"
-                            CommandParameter="2" />
-                    <Button Content="Thử gõ &amp; Trợ giúp"
-                            Style="{StaticResource NavItemButtonStyle}"
-                            Tag="{Binding IsSandboxTab}"
-                            Command="{Binding SelectTabCommand}"
-                            CommandParameter="3" />
+                    <RadioButton Content="Chung &amp; Phím tắt"
+                                 GroupName="SettingsNav"
+                                 Style="{StaticResource NavItemButtonStyle}"
+                                 IsChecked="{Binding IsGeneralTab, Mode=OneWay}"
+                                 Command="{Binding SelectTabCommand}"
+                                 CommandParameter="0" />
+                    <RadioButton Content="Giao diện"
+                                 GroupName="SettingsNav"
+                                 Style="{StaticResource NavItemButtonStyle}"
+                                 IsChecked="{Binding IsAppearanceTab, Mode=OneWay}"
+                                 Command="{Binding SelectTabCommand}"
+                                 CommandParameter="1" />
+                    <RadioButton Content="Từ điển cá nhân"
+                                 GroupName="SettingsNav"
+                                 Style="{StaticResource NavItemButtonStyle}"
+                                 IsChecked="{Binding IsCustomDictTab, Mode=OneWay}"
+                                 Command="{Binding SelectTabCommand}"
+                                 CommandParameter="2" />
+                    <RadioButton Content="Thử gõ &amp; Trợ giúp"
+                                 GroupName="SettingsNav"
+                                 Style="{StaticResource NavItemButtonStyle}"
+                                 IsChecked="{Binding IsSandboxTab, Mode=OneWay}"
+                                 Command="{Binding SelectTabCommand}"
+                                 CommandParameter="3" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -582,7 +719,8 @@
 
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Chủ đề màu sắc" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                    <ComboBox SelectedIndex="{Binding ThemeIndex}" Height="32" VerticalContentAlignment="Center">
+                                    <ComboBox SelectedIndex="{Binding ThemeIndex}"
+                                              Style="{StaticResource ImeComboBoxStyle}">
                                         <ComboBoxItem Content="Theo hệ thống (Windows)" />
                                         <ComboBoxItem Content="Sáng (Light)" />
                                         <ComboBoxItem Content="Tối (Dark)" />
@@ -593,8 +731,7 @@
                                     <TextBlock Text="Số gợi ý mỗi trang (5–9)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <ComboBox ItemsSource="{Binding PageSizeOptions}"
                                               SelectedItem="{Binding PageSize}"
-                                              Height="32"
-                                              VerticalContentAlignment="Center" />
+                                              Style="{StaticResource ImeComboBoxStyle}" />
                                 </StackPanel>
                             </Grid>
 
