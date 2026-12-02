@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Text;
 using PinyinIme.Core.Engine;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Services;
 using PinyinIme.Core.Storage;
 using PinyinIme.Core.Text;
+using PinyinIme.Linux.Services;
 using Tmds.DBus;
 
 namespace PinyinIme.Linux.IBus;
@@ -22,6 +24,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
     private Connection? _connection;
     private DictionaryRepository? _dictionary;
     private UserLexiconStore? _userLexicon;
+    private LinuxCommitBridgeServer? _commitBridgeServer;
 
     public static async Task<int> RunAsync(CancellationToken cancellationToken = default)
     {
@@ -95,6 +98,16 @@ public sealed class IBusEngineHost : IAsyncDisposable
         await _connection.RegisterObjectAsync(factory).ConfigureAwait(false);
         await _connection.RegisterObjectAsync(engine).ConfigureAwait(false);
         await _connection.RegisterServiceAsync(ServiceName).ConfigureAwait(false);
+
+        try
+        {
+            _commitBridgeServer = new LinuxCommitBridgeServer(engine.CommitExternalText);
+            _commitBridgeServer.Start();
+        }
+        catch
+        {
+            // Non-fatal: IBus typing still works even if UDS bridge cannot bind.
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
     }
@@ -211,12 +224,17 @@ public sealed class IBusEngineHost : IAsyncDisposable
         return candidates[0];
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        if (_commitBridgeServer is not null)
+        {
+            await _commitBridgeServer.DisposeAsync().ConfigureAwait(false);
+            _commitBridgeServer = null;
+        }
+
         _connection?.Dispose();
         _userLexicon?.Dispose();
         _dictionary?.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     private sealed class PinyinIBusFactory : IIBusFactory
@@ -279,6 +297,25 @@ public sealed class IBusEngineHost : IAsyncDisposable
         public Task<bool> ProcessKeyEventAsync(uint keyval, uint keycode, uint state)
         {
             var keyEvent = KeySymMapper.Map(keyval, keycode, state);
+
+            // Global tool hotkeys: Ctrl+Shift+H (Handwriting), Ctrl+Shift+V (Voice), Ctrl+Shift+P (Snippet Palette)
+            if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed)
+            {
+                var toolArg = keyEvent.Key switch
+                {
+                    ImeKey.H => "--handwriting",
+                    ImeKey.V => "--voice",
+                    ImeKey.P => "--palette",
+                    _ => null
+                };
+
+                if (toolArg is not null)
+                {
+                    LaunchDetachedTool(toolArg);
+                    return Task.FromResult(true);
+                }
+            }
+
             InputResult result;
             UserSettings currentSettings;
 
@@ -290,6 +327,47 @@ public sealed class IBusEngineHost : IAsyncDisposable
 
             ApplyResult(result, currentSettings);
             return Task.FromResult(result.Handled);
+        }
+
+        public void CommitExternalText(string text, int cursorLeftSteps)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            _onCommitText?.Invoke(IBusWireFactory.CreateText(text));
+
+            for (var i = 0; i < cursorLeftSteps; i++)
+            {
+                _onForwardKeyEvent?.Invoke((KeySymMapper.KeySymLeft, 0u, 0u));
+            }
+        }
+
+        private static void LaunchDetachedTool(string argument)
+        {
+            try
+            {
+                var exePath = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(exePath))
+                {
+                    return;
+                }
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = argument,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                Process.Start(psi);
+            }
+            catch
+            {
+                // Best-effort tool launch.
+            }
         }
 
         public Task FocusInAsync()

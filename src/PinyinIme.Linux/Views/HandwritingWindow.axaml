@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PinyinIme.Linux.Views.HandwritingWindow"
+        Title="Pinyin VG — Viết tay chữ Hán"
+        Width="520"
+        Height="560"
+        MinWidth="460"
+        MinHeight="500"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ImeWindowBgBrush}"
+        Foreground="{DynamicResource ImeTextBrush}">
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" Margin="14">
+    <!-- Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="TxtHeader" Text="Viết tay chữ Hán" FontSize="16" FontWeight="SemiBold"
+                   Foreground="{DynamicResource ImeTextBrush}" />
+        <TextBlock x:Name="TxtStrokeCount" Text="0 nét" FontSize="12"
+                   Foreground="{DynamicResource ImeMutedBrush}" />
+      </StackPanel>
+      <Button x:Name="BtnUndo" Grid.Column="1" Content="Hoàn tác" Click="OnUndoClick" Padding="12,6" />
+      <Button x:Name="BtnClear" Grid.Column="2" Content="Xóa" Click="OnClearClick" Padding="12,6" />
+    </Grid>
+
+    <!-- Drawing Pad -->
+    <Border Grid.Row="1"
+            Background="{DynamicResource ImeSurfaceBrush}"
+            BorderBrush="{DynamicResource ImeBorderBrush}"
+            BorderThickness="1.5"
+            CornerRadius="10"
+            ClipToBounds="True">
+      <Canvas x:Name="DrawCanvas"
+              Background="Transparent"
+              PointerPressed="OnCanvasPointerPressed"
+              PointerMoved="OnCanvasPointerMoved"
+              PointerReleased="OnCanvasPointerReleased" />
+    </Border>
+
+    <!-- Candidates Title -->
+    <TextBlock x:Name="LblCandidates" Grid.Row="2" Text="Ứng viên nhận dạng (nhấn để chèn):"
+               FontSize="12" Foreground="{DynamicResource ImeSubTextBrush}" />
+
+    <!-- Top 12 Candidates Grid -->
+    <Border Grid.Row="3"
+            Background="{DynamicResource ImeSurfaceBrush}"
+            BorderBrush="{DynamicResource ImeBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="8"
+            MinHeight="132">
+      <WrapPanel x:Name="CandidatesPanel" Orientation="Horizontal" />
+    </Border>
+
+    <!-- Status Bar -->
+    <TextBlock x:Name="TxtStatus" Grid.Row="4" FontSize="12"
+               Foreground="{DynamicResource ImeMutedBrush}"
+               TextWrapping="Wrap" />
+  </Grid>
+</Window>

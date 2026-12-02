@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PinyinIme.Linux.Views.VoiceWindow"
+        Title="Pinyin VG — Nhận dạng giọng nói"
+        Width="480"
+        Height="420"
+        MinWidth="420"
+        MinHeight="380"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ImeWindowBgBrush}"
+        Foreground="{DynamicResource ImeTextBrush}">
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="16">
+    <!-- Header & Model Selection -->
+    <StackPanel Grid.Row="0" Spacing="8">
+      <TextBlock x:Name="TxtHeader" Text="Nhận dạng giọng nói (Whisper Offline)" FontSize="16" FontWeight="SemiBold"
+                 Foreground="{DynamicResource ImeTextBrush}" />
+
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock x:Name="LblModel" Text="Mô hình:" VerticalAlignment="Center"
+                   Foreground="{DynamicResource ImeSubTextBrush}" />
+        <ComboBox x:Name="CmbModel" Grid.Column="1" HorizontalAlignment="Stretch"
+                  SelectionChanged="OnModelSelectionChanged">
+          <ComboBoxItem Content="Tiny (~75 MB)" />
+          <ComboBoxItem Content="Base (~145 MB)" />
+          <ComboBoxItem Content="Small (~485 MB)" />
+        </ComboBox>
+        <CheckBox x:Name="ChkAutoCommit" Grid.Column="2" Content="Tự động chèn"
+                  VerticalAlignment="Center" IsCheckedChanged="OnAutoCommitChanged" />
+      </Grid>
+    </StackPanel>
+
+    <!-- Record Button -->
+    <Button x:Name="BtnRecord" Grid.Row="1"
+            Content="Bắt đầu ghi âm"
+            Height="44"
+            FontSize="15"
+            FontWeight="SemiBold"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            Click="OnRecordToggleClick" />
+
+    <!-- Status & Download Progress -->
+    <StackPanel Grid.Row="2" Spacing="4">
+      <TextBlock x:Name="TxtStatus" Text="Sẵn sàng." FontSize="12"
+                 Foreground="{DynamicResource ImeMutedBrush}" TextWrapping="Wrap" />
+      <ProgressBar x:Name="DownloadProgress" Minimum="0" Maximum="100" Value="0"
+                   Height="6" IsVisible="False" />
+    </StackPanel>
+
+    <!-- Editable Transcript -->
+    <TextBox x:Name="TxtTranscript" Grid.Row="3"
+             AcceptsReturn="True"
+             TextWrapping="Wrap"
+             FontSize="16"
+             Watermark="Văn bản nhận dạng sẽ hiển thị tại đây..." />
+
+    <!-- Action Buttons -->
+    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="BtnClear" Content="Xóa" Click="OnClearClick" Padding="14,6" />
+      <Button x:Name="BtnInsert" Content="Chèn văn bản" Click="OnInsertClick" Padding="16,6" />
+    </StackPanel>
+  </Grid>
+</Window>

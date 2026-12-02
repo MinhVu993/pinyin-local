@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PinyinIme.Linux.Views.SnippetPaletteWindow"
+        Title="Pinyin VG — Quick Snippet Palette"
+        Width="560"
+        Height="470"
+        MinWidth="480"
+        MinHeight="400"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ImeWindowBgBrush}"
+        Foreground="{DynamicResource ImeTextBrush}">
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="14">
+    <!-- Search Box -->
+    <TextBox x:Name="TxtSearch"
+             Grid.Row="0"
+             FontSize="15"
+             Watermark="Tìm /trigger, tiêu đề hoặc nội dung... (↑↓ chọn, Enter chèn, Esc đóng)"
+             TextChanged="OnSearchTextChanged" />
+
+    <!-- Category Chips -->
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="CategoryChipsPanel" Orientation="Horizontal" Spacing="6" />
+    </ScrollViewer>
+
+    <!-- Snippet List -->
+    <ListBox x:Name="LstSnippets"
+             Grid.Row="2"
+             Background="{DynamicResource ImeSurfaceBrush}"
+             BorderBrush="{DynamicResource ImeBorderBrush}"
+             BorderThickness="1"
+             CornerRadius="8"
+             SelectionChanged="OnSnippetSelectionChanged"
+             DoubleTapped="OnSnippetDoubleTapped" />
+
+    <!-- Live Expanded Preview -->
+    <Border Grid.Row="3"
+            Background="{DynamicResource ImeSurfaceBrush}"
+            BorderBrush="{DynamicResource ImeBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="10">
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="LblPreview" Text="Xem trước (│ = vị trí con trỏ):"
+                   FontSize="11" Foreground="{DynamicResource ImeMutedBrush}" />
+        <TextBlock x:Name="TxtPreview"
+                   FontSize="13"
+                   TextWrapping="Wrap"
+                   MaxLines="4"
+                   Foreground="{DynamicResource ImeTextBrush}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Footer Status -->
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="TxtStatus" FontSize="12" VerticalAlignment="Center"
+                 Foreground="{DynamicResource ImeMutedBrush}" />
+      <Button x:Name="BtnInsert" Grid.Column="1" Content="Chèn (Enter)"
+              Click="OnInsertClick" Padding="14,6" />
+    </Grid>
+  </Grid>
+</Window>

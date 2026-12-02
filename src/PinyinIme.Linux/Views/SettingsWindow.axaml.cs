@@ -1,8 +1,15 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Services;
 using PinyinIme.Core.Storage;
+using PinyinIme.Core.Text;
+using PinyinIme.Linux.Services;
 
 namespace PinyinIme.Linux.Views;
 
@@ -11,9 +18,11 @@ public partial class SettingsWindow : Window
     private readonly SettingsStore _settingsStore;
     private readonly UserLexiconStore _userLexicon;
     private readonly JsonSnippetStore _snippetStore;
+    private readonly ScriptConverter _scriptConverter = new();
 
     private UserSettings _settings;
     private IReadOnlyList<CustomWord> _customWords = Array.Empty<CustomWord>();
+    private long? _editingCustomWordId;
     private IReadOnlyList<SnippetEntry> _snippets = Array.Empty<SnippetEntry>();
     private string? _editingSnippetId;
     private bool _isInitializing = true;
@@ -29,13 +38,17 @@ public partial class SettingsWindow : Window
 
         _settingsStore = new SettingsStore(settingsPath);
         (_settings, _, _) = _settingsStore.Load();
+        LinuxThemeManager.ApplySkin(_settings.SkinId);
+
         _userLexicon = new UserLexiconStore(Path.Combine(dataDir, "user_lexicon.db"));
         _snippetStore = new JsonSnippetStore(JsonSnippetStore.DefaultFilePath);
 
         BindSettingsToControls();
+        BuildSkinGallery();
         ApplyLocalization(_settings.UiLanguage);
         RefreshCustomWords();
         RefreshCategoriesAndSnippets();
+        UpdateSnippetPreview();
 
         _isInitializing = false;
     }
@@ -65,6 +78,7 @@ public partial class SettingsWindow : Window
         };
 
         ChkChinesePunctuation.IsChecked = _settings.ChinesePunctuation;
+        ChkAutoPairPunctuation.IsChecked = _settings.AutoPairPunctuation;
         ChkEnableLearning.IsChecked = _settings.EnableLearning;
         ChkShiftToggle.IsChecked = _settings.ShiftToggleEnabled;
         ChkSnippetsInEnglish.IsChecked = _settings.SnippetsInEnglishMode;
@@ -83,6 +97,10 @@ public partial class SettingsWindow : Window
         ChkFuzzyIanIang.IsChecked = fuzzy.IanIang;
         ChkFuzzyUanUang.IsChecked = fuzzy.UanUang;
         FuzzyPairsPanel.IsEnabled = fuzzy.Enabled;
+
+        SldPopupOpacity.Value = Math.Round(_settings.PopupOpacity * 100.0);
+        SldCornerRadius.Value = _settings.PopupCornerRadius;
+        UpdateAppearanceSliderLabels();
 
         CmbDisplayMode.SelectedIndex = _settings.DisplayMode == CandidateDisplayMode.Compact ? 1 : 0;
         NumFontSize.Value = _settings.FontSize;
@@ -114,6 +132,7 @@ public partial class SettingsWindow : Window
         };
 
         _settings.ChinesePunctuation = ChkChinesePunctuation.IsChecked == true;
+        _settings.AutoPairPunctuation = ChkAutoPairPunctuation.IsChecked == true;
         _settings.EnableLearning = ChkEnableLearning.IsChecked == true;
         _settings.ShiftToggleEnabled = ChkShiftToggle.IsChecked == true;
         _settings.SnippetsInEnglishMode = ChkSnippetsInEnglish.IsChecked == true;
@@ -134,6 +153,8 @@ public partial class SettingsWindow : Window
             UanUang = ChkFuzzyUanUang.IsChecked == true
         };
 
+        _settings.PopupOpacity = SldPopupOpacity.Value / 100.0;
+        _settings.PopupCornerRadius = (int)Math.Round(SldCornerRadius.Value);
         _settings.DisplayMode = CmbDisplayMode.SelectedIndex == 1
             ? CandidateDisplayMode.Compact
             : CandidateDisplayMode.Learning;
@@ -145,6 +166,26 @@ public partial class SettingsWindow : Window
         _settings.Clamp();
     }
 
+    // --- Tab 1: Quick Launch Tools ---
+
+    private void OnLaunchHandwritingClick(object? sender, RoutedEventArgs e)
+    {
+        var win = new HandwritingWindow();
+        win.Show();
+    }
+
+    private void OnLaunchVoiceClick(object? sender, RoutedEventArgs e)
+    {
+        var win = new VoiceWindow();
+        win.Show();
+    }
+
+    private void OnLaunchPaletteClick(object? sender, RoutedEventArgs e)
+    {
+        var win = new SnippetPaletteWindow();
+        win.Show();
+    }
+
     private void OnUiLanguageChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing)
@@ -152,13 +193,14 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        var lang = CmbUiLanguage.SelectedIndex switch
+        _settings.UiLanguage = CmbUiLanguage.SelectedIndex switch
         {
             1 => UiLanguage.English,
             2 => UiLanguage.Chinese,
             _ => UiLanguage.Vietnamese
         };
-        ApplyLocalization(lang);
+        ApplyLocalization(_settings.UiLanguage);
+        RefreshCategoriesAndSnippets();
     }
 
     private void OnFuzzyEnabledChanged(object? sender, RoutedEventArgs e)
@@ -166,6 +208,101 @@ public partial class SettingsWindow : Window
         if (FuzzyPairsPanel is not null)
         {
             FuzzyPairsPanel.IsEnabled = ChkFuzzyEnabled.IsChecked == true;
+        }
+    }
+
+    // --- Tab 2: 10-Skin Gallery & Appearance ---
+
+    private void BuildSkinGallery()
+    {
+        SkinGalleryPanel.Children.Clear();
+
+        foreach (var choice in SkinCatalog.AllChoices)
+        {
+            var isSelected = string.Equals(_settings.SkinId, choice.Id, StringComparison.OrdinalIgnoreCase);
+
+            var swatchRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            swatchRow.Children.Add(new Border
+            {
+                Width = 18,
+                Height = 18,
+                CornerRadius = new CornerRadius(9),
+                Background = LinuxThemeManager.CreateBrush(choice.PreviewBg),
+                BorderBrush = LinuxThemeManager.CreateBrush(choice.PreviewBorder),
+                BorderThickness = new Thickness(1.5)
+            });
+
+            swatchRow.Children.Add(new Border
+            {
+                Width = 18,
+                Height = 18,
+                CornerRadius = new CornerRadius(9),
+                Background = LinuxThemeManager.CreateBrush(choice.PreviewAccent)
+            });
+
+            var content = new StackPanel { Spacing = 4 };
+            content.Children.Add(swatchRow);
+            content.Children.Add(new TextBlock
+            {
+                Text = choice.DisplayName,
+                FontSize = 12,
+                FontWeight = isSelected ? FontWeight.Bold : FontWeight.Medium,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = choice.Category,
+                FontSize = 10,
+                Foreground = this.FindResource("ImeMutedBrush") as IBrush ?? Brushes.Gray
+            });
+
+            var card = new Button
+            {
+                Content = content,
+                Width = 148,
+                Margin = new Thickness(0, 0, 8, 8),
+                Padding = new Thickness(10, 8),
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                BorderBrush = isSelected
+                    ? LinuxThemeManager.CreateBrush(choice.PreviewAccent)
+                    : (this.FindResource("ImeBorderBrush") as IBrush ?? Brushes.Gray),
+                Background = this.FindResource("ImeSurfaceBrush") as IBrush ?? Brushes.Transparent
+            };
+
+            var skinId = choice.Id;
+            card.Click += (_, _) =>
+            {
+                _settings.SkinId = skinId;
+                LinuxThemeManager.ApplySkin(skinId);
+                BuildSkinGallery();
+            };
+
+            SkinGalleryPanel.Children.Add(card);
+        }
+    }
+
+    private void OnAppearanceSliderChanged(object? sender, RangeBaseValueChangedEventArgs e)
+    {
+        UpdateAppearanceSliderLabels();
+    }
+
+    private void UpdateAppearanceSliderLabels()
+    {
+        if (TxtOpacityValue is not null)
+        {
+            TxtOpacityValue.Text = $"{(int)Math.Round(SldPopupOpacity.Value)}%";
+        }
+
+        if (TxtCornerRadiusValue is not null)
+        {
+            TxtCornerRadiusValue.Text = $"{(int)Math.Round(SldCornerRadius.Value)} px";
         }
     }
 
@@ -202,7 +339,33 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void OnDictAddClick(object? sender, RoutedEventArgs e)
+    private void OnDictSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        var idx = LstCustomWords.SelectedIndex;
+        if (idx < 0 || idx >= _customWords.Count)
+        {
+            return;
+        }
+
+        var w = _customWords[idx];
+        _editingCustomWordId = w.Id;
+        TxtNewPinyin.Text = w.PinyinPlain;
+        TxtNewPhrase.Text = w.Phrase;
+        TxtNewHanViet.Text = w.HanViet;
+        TxtNewMeaning.Text = w.MeaningVi;
+    }
+
+    private void OnDictNewClick(object? sender, RoutedEventArgs e)
+    {
+        _editingCustomWordId = null;
+        LstCustomWords.SelectedIndex = -1;
+        TxtNewPinyin.Text = string.Empty;
+        TxtNewPhrase.Text = string.Empty;
+        TxtNewHanViet.Text = string.Empty;
+        TxtNewMeaning.Text = string.Empty;
+    }
+
+    private void OnDictAddOrUpdateClick(object? sender, RoutedEventArgs e)
     {
         var pinyin = TxtNewPinyin.Text?.Trim() ?? string.Empty;
         var phrase = TxtNewPhrase.Text?.Trim() ?? string.Empty;
@@ -211,17 +374,23 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        _userLexicon.AddCustomWord(new CustomWord(
-            Id: 0,
+        var word = new CustomWord(
+            Id: _editingCustomWordId ?? 0,
             PinyinPlain: pinyin,
             Phrase: phrase,
             HanViet: TxtNewHanViet.Text?.Trim() ?? string.Empty,
-            MeaningVi: TxtNewMeaning.Text?.Trim() ?? string.Empty));
+            MeaningVi: TxtNewMeaning.Text?.Trim() ?? string.Empty);
 
-        TxtNewPinyin.Text = string.Empty;
-        TxtNewPhrase.Text = string.Empty;
-        TxtNewHanViet.Text = string.Empty;
-        TxtNewMeaning.Text = string.Empty;
+        if (_editingCustomWordId is > 0)
+        {
+            _userLexicon.UpdateCustomWord(word);
+        }
+        else
+        {
+            _userLexicon.AddCustomWord(word);
+        }
+
+        OnDictNewClick(sender, e);
         RefreshCustomWords();
     }
 
@@ -234,10 +403,63 @@ public partial class SettingsWindow : Window
         }
 
         _userLexicon.DeleteCustomWord(_customWords[idx].Id);
+        OnDictNewClick(sender, e);
         RefreshCustomWords();
     }
 
-    // --- Tab 4: Snippets & Categories ---
+    private async void OnDictImportCsvClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }]
+        });
+
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        await using var stream = await files[0].OpenReadAsync();
+        using var reader = new StreamReader(stream);
+        var content = await reader.ReadToEndAsync();
+        var count = _userLexicon.ImportCustomWordsCsv(content);
+        RefreshCustomWords();
+        StatusText.Text = $"Imported {count} custom word(s).";
+    }
+
+    private async void OnDictExportCsvClick(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = "custom_words.csv",
+            DefaultExtension = "csv",
+            FileTypeChoices = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }]
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        await using var stream = await file.OpenWriteAsync();
+        await using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(_userLexicon.ExportCustomWordsCsv());
+        StatusText.Text = "Exported custom dictionary CSV.";
+    }
+
+    private void OnClearHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        _userLexicon.ClearHistory();
+        StatusText.Text = _settings.UiLanguage switch
+        {
+            UiLanguage.English => "Cleared user learning history.",
+            UiLanguage.Chinese => "已清空用户词频学习记录。",
+            _ => "Đã xóa lịch sử học tần suất từ."
+        };
+    }
+
+    // --- Tab 4: Snippets & Category Manager ---
 
     private void RefreshCategoriesAndSnippets()
     {
@@ -297,6 +519,45 @@ public partial class SettingsWindow : Window
         TxtSnippetTitle.Text = item.Title;
         TxtSnippetContent.Text = item.Content;
         CmbSnippetCategory.SelectedItem = item.Category;
+        UpdateSnippetPreview();
+    }
+
+    private void OnSnippetContentChanged(object? sender, TextChangedEventArgs e)
+    {
+        UpdateSnippetPreview();
+    }
+
+    private void UpdateSnippetPreview()
+    {
+        if (TxtSnippetPreview is null)
+        {
+            return;
+        }
+
+        var template = TxtSnippetContent.Text ?? string.Empty;
+        TxtSnippetPreview.Text = string.IsNullOrEmpty(template)
+            ? string.Empty
+            : SnippetExpander.FormatPreview(
+                template,
+                DateTimeOffset.Now,
+                _settings.ScriptMode,
+                _scriptConverter,
+                clipboardProvider: () => "<clipboard>",
+                cursorMarker: "│");
+    }
+
+    private void OnInsertVarChipClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string token })
+        {
+            return;
+        }
+
+        var text = TxtSnippetContent.Text ?? string.Empty;
+        var caret = Math.Clamp(TxtSnippetContent.CaretIndex, 0, text.Length);
+        TxtSnippetContent.Text = text.Insert(caret, token);
+        TxtSnippetContent.CaretIndex = caret + token.Length;
+        TxtSnippetContent.Focus();
     }
 
     private void OnSnippetNewClick(object? sender, RoutedEventArgs e)
@@ -306,6 +567,7 @@ public partial class SettingsWindow : Window
         TxtSnippetTrigger.Text = string.Empty;
         TxtSnippetTitle.Text = string.Empty;
         TxtSnippetContent.Text = string.Empty;
+        UpdateSnippetPreview();
     }
 
     private void OnSnippetSaveClick(object? sender, RoutedEventArgs e)
@@ -345,7 +607,7 @@ public partial class SettingsWindow : Window
 
     private void OnAddCategoryClick(object? sender, RoutedEventArgs e)
     {
-        var name = TxtNewCategoryName.Text?.Trim();
+        var name = TxtCategoryName.Text?.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
@@ -354,12 +616,44 @@ public partial class SettingsWindow : Window
         try
         {
             _snippetStore.AddCategory(name);
-            TxtNewCategoryName.Text = string.Empty;
+            TxtCategoryName.Text = string.Empty;
             RefreshCategoriesAndSnippets();
         }
-        catch (ArgumentException)
+        catch (ArgumentException ex)
         {
-            // Ignore reserved or invalid category names.
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    private void OnRenameCategoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (CmbCategoryFilter.SelectedIndex <= 0)
+        {
+            return;
+        }
+
+        var oldName = CmbCategoryFilter.SelectedItem as string;
+        var newName = TxtCategoryName.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(oldName) || string.IsNullOrWhiteSpace(newName))
+        {
+            return;
+        }
+
+        if (string.Equals(oldName, SnippetEntry.DefaultCategory, StringComparison.OrdinalIgnoreCase))
+        {
+            StatusText.Text = $"Cannot rename default category '{SnippetEntry.DefaultCategory}'.";
+            return;
+        }
+
+        try
+        {
+            _snippetStore.RenameCategory(oldName, newName);
+            TxtCategoryName.Text = string.Empty;
+            RefreshCategoriesAndSnippets();
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
         }
     }
 
@@ -376,8 +670,94 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        if (string.Equals(name, SnippetEntry.DefaultCategory, StringComparison.OrdinalIgnoreCase))
+        {
+            StatusText.Text = $"Cannot delete default category '{SnippetEntry.DefaultCategory}'.";
+            return;
+        }
+
         _snippetStore.DeleteCategory(name);
         RefreshCategoriesAndSnippets();
+    }
+
+    private async void OnSnippetImportJsonClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }]
+        });
+
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        await using var stream = await files[0].OpenReadAsync();
+        using var reader = new StreamReader(stream);
+        var count = _snippetStore.ImportJson(await reader.ReadToEndAsync());
+        RefreshCategoriesAndSnippets();
+        StatusText.Text = $"Imported {count} snippet(s) from JSON.";
+    }
+
+    private async void OnSnippetExportJsonClick(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = "snippets.json",
+            DefaultExtension = "json",
+            FileTypeChoices = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }]
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        await using var stream = await file.OpenWriteAsync();
+        await using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(_snippetStore.ExportJson());
+        StatusText.Text = "Exported snippets JSON.";
+    }
+
+    private async void OnSnippetImportCsvClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }]
+        });
+
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        await using var stream = await files[0].OpenReadAsync();
+        using var reader = new StreamReader(stream);
+        var count = _snippetStore.ImportCsv(await reader.ReadToEndAsync());
+        RefreshCategoriesAndSnippets();
+        StatusText.Text = $"Imported {count} snippet(s) from CSV.";
+    }
+
+    private async void OnSnippetExportCsvClick(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = "snippets.csv",
+            DefaultExtension = "csv",
+            FileTypeChoices = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }]
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        await using var stream = await file.OpenWriteAsync();
+        await using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(_snippetStore.ExportCsv());
+        StatusText.Text = "Exported snippets CSV.";
     }
 
     private static string GetAllCategoryLabel(UiLanguage lang) => lang switch
@@ -397,16 +777,25 @@ public partial class SettingsWindow : Window
                 TabAppearance.Header = "Appearance";
                 TabCustomDict.Header = "Custom Dictionary";
                 TabSnippets.Header = "Snippets";
+                TabSandbox.Header = "Typing Sandbox & Shortcuts";
+                LblQuickTools.Text = "Quick Tools (also available via IBus hotkeys)";
+                BtnLaunchHandwriting.Content = "Handwriting (Ctrl+Shift+H)";
+                BtnLaunchVoice.Content = "Voice-to-Text (Ctrl+Shift+V)";
+                BtnLaunchPalette.Content = "Snippet Palette (Ctrl+Shift+P)";
                 LblUiLanguage.Text = "UI Language";
                 LblScriptMode.Text = "Chinese Script";
                 OptSimplified.Content = "Simplified (简体)";
                 OptTraditional.Content = "Traditional (繁體)";
                 LblPinyinScheme.Text = "Pinyin Scheme";
                 ChkChinesePunctuation.Content = "Use Chinese punctuation (，。！？)";
+                ChkAutoPairPunctuation.Content = "Auto-pair Chinese punctuation (“ ” （ ） 《 》)";
                 ChkEnableLearning.Content = "Enable user frequency learning";
                 ChkShiftToggle.Content = "Shift-tap to toggle CN / EN";
                 ChkSnippetsInEnglish.Content = "Allow /snippet expansion in English mode";
                 ChkFuzzyEnabled.Content = "Enable Fuzzy Pinyin";
+                LblSkinGallery.Text = "Skin Gallery (10 Skins + System — click to apply live)";
+                LblOpacity.Text = "Popup Opacity (70%–100%)";
+                LblCornerRadius.Text = "Popup Corner Radius (0–24 px)";
                 LblDisplayMode.Text = "Candidate Display Mode";
                 OptLearning.Content = "Learning (with gloss)";
                 OptCompact.Content = "Compact (Hanzi only)";
@@ -415,14 +804,31 @@ public partial class SettingsWindow : Window
                 ChkShowPinyinTone.Content = "Show Pinyin with tone marks";
                 ChkShowHanViet.Content = "Show Hán-Việt reading";
                 ChkShowMeaningVi.Content = "Show Vietnamese meaning";
-                BtnDictAdd.Content = "Add Word";
+                BtnDictImportCsv.Content = "Import CSV";
+                BtnDictExportCsv.Content = "Export CSV";
+                BtnClearHistory.Content = "Clear History";
+                BtnDictAdd.Content = "Add / Update";
+                BtnDictNew.Content = "New";
                 BtnDictDelete.Content = "Delete Selected";
                 BtnAddCategory.Content = "+ Category";
+                BtnRenameCategory.Content = "Rename";
                 BtnDeleteCategory.Content = "- Category";
+                BtnSnippetImportJson.Content = "Import JSON";
+                BtnSnippetExportJson.Content = "Export JSON";
+                BtnSnippetImportCsv.Content = "Import CSV";
+                BtnSnippetExportCsv.Content = "Export CSV";
+                LblSnippetPreview.Text = "Live Preview (│ = cursor):";
                 BtnSnippetSave.Content = "Save / Update";
                 BtnSnippetNew.Content = "New";
                 BtnSnippetDelete.Content = "Delete";
-                LblSnippetVarsHint.Text = "Vars: {date}, {date_cn}, {time}, {cursor}";
+                LblSandboxIntro.Text = "Typing Sandbox (switch IBus to Pinyin VG with Super+Space and type below):";
+                LblShortcutsTitle.Text = "Keyboard Shortcuts";
+                TxtShortcutIBus.Text = "Switch IBus input source to Pinyin VG";
+                TxtShortcutShift.Text = "Quick-toggle Chinese / English mode";
+                TxtShortcutHandwriting.Text = "Open Chinese Handwriting Pad";
+                TxtShortcutVoice.Text = "Open Offline Whisper Voice-to-Text";
+                TxtShortcutPalette.Text = "Open Quick Snippet Command Palette";
+                TxtShortcutTrigger.Text = "Expand snippet inline with /trigger + Space";
                 SaveButton.Content = "Save Settings";
                 CloseButton.Content = "Close";
                 break;
@@ -433,16 +839,25 @@ public partial class SettingsWindow : Window
                 TabAppearance.Header = "外观";
                 TabCustomDict.Header = "自定义词库";
                 TabSnippets.Header = "快捷短语";
+                TabSandbox.Header = "打字测试与快捷键";
+                LblQuickTools.Text = "快捷工具（也可在 IBus 中通过快捷键呼出）";
+                BtnLaunchHandwriting.Content = "手写输入 (Ctrl+Shift+H)";
+                BtnLaunchVoice.Content = "离线语音 (Ctrl+Shift+V)";
+                BtnLaunchPalette.Content = "短语面板 (Ctrl+Shift+P)";
                 LblUiLanguage.Text = "界面语言";
                 LblScriptMode.Text = "简繁模式";
                 OptSimplified.Content = "简体中文 (简体)";
                 OptTraditional.Content = "繁体中文 (繁體)";
                 LblPinyinScheme.Text = "拼音方案";
                 ChkChinesePunctuation.Content = "使用中文标点 (，。！？)";
+                ChkAutoPairPunctuation.Content = "自动配对中文标点 (“ ” （ ） 《 》)";
                 ChkEnableLearning.Content = "启用用户词频学习";
                 ChkShiftToggle.Content = "轻按 Shift 切换中/英文";
                 ChkSnippetsInEnglish.Content = "英文模式下允许 /snippet 展开";
                 ChkFuzzyEnabled.Content = "启用模糊音 (Fuzzy Pinyin)";
+                LblSkinGallery.Text = "主题皮肤库（10 套皮肤 + 跟随系统 — 点击即时生效）";
+                LblOpacity.Text = "候选窗透明度 (70%–100%)";
+                LblCornerRadius.Text = "候选窗圆角 (0–24 px)";
                 LblDisplayMode.Text = "候选词显示模式";
                 OptLearning.Content = "学习模式 (含注音/释义)";
                 OptCompact.Content = "简洁模式 (仅汉字)";
@@ -451,14 +866,31 @@ public partial class SettingsWindow : Window
                 ChkShowPinyinTone.Content = "显示带声调拼音";
                 ChkShowHanViet.Content = "显示汉越音";
                 ChkShowMeaningVi.Content = "显示越南语释义";
-                BtnDictAdd.Content = "添加词条";
+                BtnDictImportCsv.Content = "导入 CSV";
+                BtnDictExportCsv.Content = "导出 CSV";
+                BtnClearHistory.Content = "清空学习记录";
+                BtnDictAdd.Content = "添加 / 更新";
+                BtnDictNew.Content = "新建";
                 BtnDictDelete.Content = "删除选中";
                 BtnAddCategory.Content = "+ 分类";
+                BtnRenameCategory.Content = "重命名";
                 BtnDeleteCategory.Content = "- 分类";
+                BtnSnippetImportJson.Content = "导入 JSON";
+                BtnSnippetExportJson.Content = "导出 JSON";
+                BtnSnippetImportCsv.Content = "导入 CSV";
+                BtnSnippetExportCsv.Content = "导出 CSV";
+                LblSnippetPreview.Text = "实时预览（│ = 光标位置）：";
                 BtnSnippetSave.Content = "保存 / 更新";
                 BtnSnippetNew.Content = "新建";
                 BtnSnippetDelete.Content = "删除";
-                LblSnippetVarsHint.Text = "变量: {date}, {date_cn}, {time}, {cursor}";
+                LblSandboxIntro.Text = "打字测试区（按 Super+Space 切换 IBus 到 Pinyin VG 后在下方输入）：";
+                LblShortcutsTitle.Text = "快捷键速查";
+                TxtShortcutIBus.Text = "切换 IBus 输入法至 Pinyin VG";
+                TxtShortcutShift.Text = "轻按 Shift 切换中/英文";
+                TxtShortcutHandwriting.Text = "打开汉字手写板";
+                TxtShortcutVoice.Text = "打开离线 Whisper 语音输入";
+                TxtShortcutPalette.Text = "打开快捷短语搜索面板";
+                TxtShortcutTrigger.Text = "输入 /trigger + 空格展开快捷短语";
                 SaveButton.Content = "保存设置";
                 CloseButton.Content = "关闭";
                 break;
@@ -469,16 +901,25 @@ public partial class SettingsWindow : Window
                 TabAppearance.Header = "Giao diện";
                 TabCustomDict.Header = "Từ điển cá nhân";
                 TabSnippets.Header = "Snippets";
+                TabSandbox.Header = "Gõ thử & Phím tắt";
+                LblQuickTools.Text = "Công cụ nhanh (cũng có thể gọi bằng phím tắt trong IBus)";
+                BtnLaunchHandwriting.Content = "Viết tay (Ctrl+Shift+H)";
+                BtnLaunchVoice.Content = "Giọng nói (Ctrl+Shift+V)";
+                BtnLaunchPalette.Content = "Bảng Snippet (Ctrl+Shift+P)";
                 LblUiLanguage.Text = "Ngôn ngữ giao diện";
                 LblScriptMode.Text = "Kiểu chữ Hán";
                 OptSimplified.Content = "Giản thể (简体)";
                 OptTraditional.Content = "Phồn thể (繁體)";
                 LblPinyinScheme.Text = "Kiểu gõ Pinyin";
                 ChkChinesePunctuation.Content = "Dùng dấu câu tiếng Trung (，。！？)";
+                ChkAutoPairPunctuation.Content = "Tự động đóng cặp dấu câu (“ ” （ ） 《 》)";
                 ChkEnableLearning.Content = "Tự học tần suất từ người dùng";
                 ChkShiftToggle.Content = "Nhấn nhanh Shift để chuyển Trung / Anh";
                 ChkSnippetsInEnglish.Content = "Cho phép gõ /snippet khi đang ở chế độ Tiếng Anh";
                 ChkFuzzyEnabled.Content = "Bật Pinyin mờ (Fuzzy Pinyin)";
+                LblSkinGallery.Text = "Kho giao diện (10 Skin + Theo hệ thống — nhấn để áp dụng ngay)";
+                LblOpacity.Text = "Độ mờ popup (70%–100%)";
+                LblCornerRadius.Text = "Bo góc popup (0–24 px)";
                 LblDisplayMode.Text = "Chế độ hiển thị ứng viên";
                 OptLearning.Content = "Học tập (kèm chú giải)";
                 OptCompact.Content = "Gọn nhẹ (chỉ chữ Hán)";
@@ -487,14 +928,31 @@ public partial class SettingsWindow : Window
                 ChkShowPinyinTone.Content = "Hiển thị Pinyin có dấu thanh";
                 ChkShowHanViet.Content = "Hiển thị âm Hán-Việt";
                 ChkShowMeaningVi.Content = "Hiển thị nghĩa tiếng Việt";
-                BtnDictAdd.Content = "Thêm từ";
+                BtnDictImportCsv.Content = "Nhập CSV";
+                BtnDictExportCsv.Content = "Xuất CSV";
+                BtnClearHistory.Content = "Xóa lịch sử học";
+                BtnDictAdd.Content = "Thêm / Cập nhật";
+                BtnDictNew.Content = "Mới";
                 BtnDictDelete.Content = "Xóa mục chọn";
                 BtnAddCategory.Content = "+ Nhóm";
+                BtnRenameCategory.Content = "Đổi tên";
                 BtnDeleteCategory.Content = "- Nhóm";
+                BtnSnippetImportJson.Content = "Nhập JSON";
+                BtnSnippetExportJson.Content = "Xuất JSON";
+                BtnSnippetImportCsv.Content = "Nhập CSV";
+                BtnSnippetExportCsv.Content = "Xuất CSV";
+                LblSnippetPreview.Text = "Xem trước (│ = con trỏ):";
                 BtnSnippetSave.Content = "Lưu / Cập nhật";
                 BtnSnippetNew.Content = "Mới";
                 BtnSnippetDelete.Content = "Xóa";
-                LblSnippetVarsHint.Text = "Biến: {date}, {date_cn}, {time}, {cursor}";
+                LblSandboxIntro.Text = "Khu vực gõ thử (chuyển bộ gõ IBus sang Pinyin VG bằng Super+Space rồi gõ vào ô dưới đây):";
+                LblShortcutsTitle.Text = "Bảng phím tắt nhanh";
+                TxtShortcutIBus.Text = "Chuyển đổi bộ gõ IBus sang Pinyin VG";
+                TxtShortcutShift.Text = "Chuyển nhanh chế độ Trung / Anh";
+                TxtShortcutHandwriting.Text = "Mở bảng viết tay chữ Hán";
+                TxtShortcutVoice.Text = "Mở nhận dạng giọng nói Whisper Offline";
+                TxtShortcutPalette.Text = "Mở bảng Snippet nhanh (Command Palette)";
+                TxtShortcutTrigger.Text = "Gõ trực tiếp /trigger + Space để mở rộng Snippet";
                 SaveButton.Content = "Lưu cài đặt";
                 CloseButton.Content = "Đóng";
                 break;
