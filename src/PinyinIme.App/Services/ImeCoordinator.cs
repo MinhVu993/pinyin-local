@@ -70,7 +70,7 @@ public sealed class ImeCoordinator : IDisposable
     private long _paletteCommitSeq;
     private bool _uipiHintShown;
     private bool _traditionalWarmupStarted;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public ImeCoordinator(
         Dispatcher dispatcher,
@@ -500,24 +500,26 @@ public sealed class ImeCoordinator : IDisposable
         }
 
         var commitSeq = Interlocked.Increment(ref _paletteCommitSeq);
-        EnqueueSnippetUse(entry.Id);
-
         var targetHwnd = _paletteTargetHwnd;
+        var focusRequested = false;
+
         if (targetHwnd != IntPtr.Zero && Win32Native.IsWindow(targetHwnd))
         {
             // Restore target window focus BEFORE hiding the palette while our process
             // still owns foreground rights.
-            Win32Native.SetForegroundWindow(targetHwnd);
+            focusRequested = Win32Native.SetForegroundWindow(targetHwnd);
         }
 
         _snippetPaletteWindow?.Hide();
-        _ = CompleteSnippetCommitAfterFocusAsync(targetHwnd, expanded, commitSeq);
+        _ = CompleteSnippetCommitAfterFocusAsync(targetHwnd, entry.Id, expanded, commitSeq, focusRequested);
     }
 
     private async Task CompleteSnippetCommitAfterFocusAsync(
         IntPtr targetHwnd,
+        string snippetId,
         ExpandedSnippet expanded,
-        long commitSeq)
+        long commitSeq,
+        bool focusRequested)
     {
         try
         {
@@ -540,13 +542,38 @@ public sealed class ImeCoordinator : IDisposable
                 var paletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
                 if (_disposed
                     || commitSeq != Volatile.Read(ref _paletteCommitSeq)
-                    || !Win32Native.IsWindow(targetHwnd)
-                    || (paletteHwnd != IntPtr.Zero && Win32Native.GetForegroundWindow() == paletteHwnd))
+                    || !Win32Native.IsWindow(targetHwnd))
+                {
+                    return;
+                }
+
+                var currentFg = Win32Native.GetForegroundWindow();
+                if (currentFg == IntPtr.Zero || currentFg == paletteHwnd)
+                {
+                    return;
+                }
+
+                if (Win32Native.GetWindowThreadProcessId(targetHwnd, out var targetPid) == 0)
+                {
+                    return;
+                }
+
+                if (targetPid != _currentProcessId)
+                {
+                    if (Win32Native.GetWindowThreadProcessId(currentFg, out var currentFgPid) == 0
+                        || currentFgPid == _currentProcessId
+                        || (!focusRequested && currentFg != targetHwnd))
+                    {
+                        return;
+                    }
+                }
+                else if (currentFg != targetHwnd)
                 {
                     return;
                 }
 
                 CommitTextToTarget(expanded.Text, expanded.CursorLeftSteps);
+                EnqueueSnippetUse(snippetId);
             }, DispatcherPriority.Send);
         }
         catch
@@ -565,6 +592,15 @@ public sealed class ImeCoordinator : IDisposable
 
     private IntPtr ResolvePaletteTargetHwnd(IntPtr preferredForegroundHwnd)
     {
+        if (preferredForegroundHwnd != IntPtr.Zero
+            && _settingsWindow is { IsVisible: true }
+            && _settingsViewModel?.IsSandboxTab == true
+            && Win32Native.IsWindow(preferredForegroundHwnd)
+            && new WindowInteropHelper(_settingsWindow).Handle == preferredForegroundHwnd)
+        {
+            return preferredForegroundHwnd;
+        }
+
         if (IsValidExternalTargetWindow(preferredForegroundHwnd))
         {
             return preferredForegroundHwnd;

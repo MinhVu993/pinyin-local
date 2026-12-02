@@ -6,6 +6,13 @@ namespace PinyinIme.App.ViewModels;
 
 public sealed class CandidateViewModel : ObservableObject
 {
+    private static readonly UserSettings UtilityGlossSettings = new()
+    {
+        ShowPinyinTone = true,
+        ShowHanViet = true,
+        ShowVietnameseMeaning = true
+    };
+
     private string _pendingCommittedText = string.Empty;
     private string _compositionDisplay = string.Empty;
     private string _scriptBadge = "简";
@@ -179,6 +186,7 @@ public sealed class CandidateViewModel : ObservableObject
         for (var i = 0; i < candidates.Count; i++)
         {
             var c = candidates[i];
+            var isUtility = c.Kind == MatchKind.Utility;
             Items.Add(new CandidateItemViewModel
             {
                 IndexOnPage = i,
@@ -187,9 +195,9 @@ public sealed class CandidateViewModel : ObservableObject
                 PinyinTone = c.PinyinTone,
                 HanViet = c.HanViet,
                 MeaningVi = c.MeaningVi,
-                ShowPinyinTone = settings.ShowPinyinTone,
-                ShowHanViet = settings.ShowHanViet,
-                ShowVietnameseMeaning = settings.ShowVietnameseMeaning,
+                ShowPinyinTone = isUtility || settings.ShowPinyinTone,
+                ShowHanViet = isUtility || settings.ShowHanViet,
+                ShowVietnameseMeaning = isUtility || settings.ShowVietnameseMeaning,
                 IsSelected = i == result.SelectedIndexOnPage,
                 FontSize = settings.FontSize
             });
@@ -197,7 +205,9 @@ public sealed class CandidateViewModel : ObservableObject
 
         if (candidates.Count > 0 && result.SelectedIndexOnPage >= 0 && result.SelectedIndexOnPage < candidates.Count)
         {
-            SelectedCompactGloss = CandidateGlossFormatter.FormatGloss(candidates[result.SelectedIndexOnPage], settings);
+            var selected = candidates[result.SelectedIndexOnPage];
+            var glossSettings = selected.Kind == MatchKind.Utility ? UtilityGlossSettings : settings;
+            SelectedCompactGloss = CandidateGlossFormatter.FormatGloss(selected, glossSettings);
         }
         else
         {
