@@ -56,7 +56,7 @@ public sealed class SnippetsViewModel : ObservableObject
         OpenJsonFileCommand = new RelayCommand(OpenJsonFile);
 
         _lastPreviewScriptMode = _getScriptMode();
-        ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false, syncFormIfSelected: false);
+        ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
     }
 
     public event Action? SnippetsChanged;
@@ -110,7 +110,7 @@ public sealed class SnippetsViewModel : ObservableObject
             var normalized = value ?? string.Empty;
             if (SetProperty(ref _searchQuery, normalized))
             {
-                ReloadSnippets();
+                ReloadSnippets(preserveFormEdits: true);
             }
         }
     }
@@ -128,7 +128,7 @@ public sealed class SnippetsViewModel : ObservableObject
             var normalized = string.IsNullOrWhiteSpace(value) ? AllCategory : value.Trim();
             if (SetProperty(ref _selectedFilterCategory, normalized))
             {
-                ReloadSnippets();
+                ReloadSnippets(preserveFormEdits: true);
             }
         }
     }
@@ -148,7 +148,15 @@ public sealed class SnippetsViewModel : ObservableObject
     public string EditCategory
     {
         get => _editCategory;
-        set => SetProperty(ref _editCategory, value ?? string.Empty);
+        set
+        {
+            if (_isReloading)
+            {
+                return;
+            }
+
+            SetProperty(ref _editCategory, value ?? string.Empty);
+        }
     }
 
     public string EditContent
@@ -182,7 +190,7 @@ public sealed class SnippetsViewModel : ObservableObject
 
     public void ReloadSnippets(bool preserveFormEdits = false)
     {
-        ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: preserveFormEdits, syncFormIfSelected: false);
+        ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: preserveFormEdits);
     }
 
     public void RefreshPreview()
@@ -200,18 +208,19 @@ public sealed class SnippetsViewModel : ObservableObject
         }
     }
 
-    private void ReloadSnippetsCore(string? targetSelectId, bool preserveFormEdits, bool syncFormIfSelected)
+    private void ReloadSnippetsCore(string? targetSelectId, bool preserveFormEdits)
     {
         var effectiveSelectId = targetSelectId ?? _selectedSnippet?.Entry.Id;
         var scriptMode = _getScriptMode();
 
         SnippetListItem? reselect = null;
         bool filterCollectionRebuilt;
+        bool editableCollectionRebuilt;
 
         _isReloading = true;
         try
         {
-            filterCollectionRebuilt = ReloadCategoriesNoLock();
+            (filterCollectionRebuilt, editableCollectionRebuilt) = ReloadCategoriesNoLock();
             var entries = QueryMatchingEntries();
 
             Snippets.Clear();
@@ -241,13 +250,18 @@ public sealed class SnippetsViewModel : ObservableObject
             OnPropertyChanged(nameof(SelectedFilterCategory));
         }
 
+        if (editableCollectionRebuilt)
+        {
+            OnPropertyChanged(nameof(EditCategory));
+        }
+
         OnPropertyChanged(nameof(SnippetCountText));
         OnPropertyChanged(nameof(SelectedSnippet));
         OnPropertyChanged(nameof(IsEditingExisting));
         OnPropertyChanged(nameof(SaveButtonText));
         DeleteSelectedCommand.RaiseCanExecuteChanged();
 
-        if (!preserveFormEdits && syncFormIfSelected && reselect is not null)
+        if (!preserveFormEdits && reselect is not null)
         {
             PopulateFormFromEntry(reselect.Entry);
         }
@@ -257,7 +271,7 @@ public sealed class SnippetsViewModel : ObservableObject
         }
     }
 
-    private bool ReloadCategoriesNoLock()
+    private (bool FilterChanged, bool EditableChanged) ReloadCategoriesNoLock()
     {
         var storeCategories = _snippetStore.GetCategories();
 
@@ -313,8 +327,8 @@ public sealed class SnippetsViewModel : ObservableObject
             }
         }
 
-        SyncCollectionIfDifferent(EditableCategories, nextEditable);
-        return filterChanged;
+        var editableChanged = SyncCollectionIfDifferent(EditableCategories, nextEditable);
+        return (filterChanged, editableChanged);
     }
 
     private static bool SyncCollectionIfDifferent(ObservableCollection<string> target, List<string> expected)
@@ -422,12 +436,12 @@ public sealed class SnippetsViewModel : ObservableObject
                 OnPropertyChanged(nameof(SelectedFilterCategory));
             }
 
-            ReloadSnippetsCore(targetSelectId: saved.Id, preserveFormEdits: false, syncFormIfSelected: true);
+            ReloadSnippetsCore(targetSelectId: saved.Id, preserveFormEdits: false);
             if (_selectedSnippet is null && !string.IsNullOrWhiteSpace(_searchQuery))
             {
                 _searchQuery = string.Empty;
                 OnPropertyChanged(nameof(SearchQuery));
-                ReloadSnippetsCore(targetSelectId: saved.Id, preserveFormEdits: false, syncFormIfSelected: true);
+                ReloadSnippetsCore(targetSelectId: saved.Id, preserveFormEdits: false);
             }
 
             StatusMessage = $"Đã lưu đoạn mẫu /{saved.Trigger}.";
@@ -459,7 +473,7 @@ public sealed class SnippetsViewModel : ObservableObject
         {
             var deleted = _snippetStore.Delete(target.Entry.Id);
             ClearFormFields();
-            ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false, syncFormIfSelected: false);
+            ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
             StatusMessage = deleted
                 ? $"Đã xóa đoạn mẫu /{target.Entry.Trigger}."
                 : $"Đoạn mẫu /{target.Entry.Trigger} không còn tồn tại.";
@@ -531,7 +545,7 @@ public sealed class SnippetsViewModel : ObservableObject
                 ? _snippetStore.ImportCsv(content)
                 : _snippetStore.ImportJson(content);
 
-            ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false, syncFormIfSelected: true);
+            ReloadSnippetsCore(targetSelectId: null, preserveFormEdits: false);
 
             if (importedCount > 0)
             {

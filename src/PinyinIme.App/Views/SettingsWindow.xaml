@@ -206,6 +206,129 @@
             </Setter>
         </Style>
 
+        <!-- Fluent Dark/Light-aware Editable ComboBox Style -->
+        <Style x:Key="ImeEditableComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource ImeComboBoxStyle}">
+            <Setter Property="IsEditable" Value="True" />
+            <Setter Property="IsTextSearchEnabled" Value="False" />
+            <Setter Property="StaysOpenOnEdit" Value="True" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="8,0,4,0" />
+            <Setter Property="Cursor" Value="IBeam" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="ComboBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6"
+                                    SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="28" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBox x:Name="PART_EditableTextBox"
+                                             Grid.Column="0"
+                                             Background="Transparent"
+                                             Foreground="{DynamicResource ImeTextBrush}"
+                                             CaretBrush="{DynamicResource ImeTextBrush}"
+                                             SelectionBrush="{DynamicResource ImeAccentBrush}"
+                                             BorderThickness="0"
+                                             Padding="{TemplateBinding Padding}"
+                                             FontFamily="{TemplateBinding FontFamily}"
+                                             FontSize="{TemplateBinding FontSize}"
+                                             VerticalContentAlignment="Center"
+                                             IsReadOnly="{TemplateBinding IsReadOnly}"
+                                             Focusable="True"
+                                             Visibility="Visible">
+                                        <TextBox.Template>
+                                            <ControlTemplate TargetType="TextBox">
+                                                <Border Background="Transparent" SnapsToDevicePixels="True">
+                                                    <ScrollViewer x:Name="PART_ContentHost"
+                                                                  Margin="{TemplateBinding Padding}"
+                                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </TextBox.Template>
+                                    </TextBox>
+
+                                    <ToggleButton x:Name="DropDownToggle"
+                                                  Grid.Column="1"
+                                                  IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                  Focusable="False"
+                                                  ClickMode="Press"
+                                                  Cursor="Hand"
+                                                  Background="Transparent"
+                                                  BorderThickness="0">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border x:Name="ToggleBd"
+                                                        Background="Transparent"
+                                                        CornerRadius="0,5,5,0"
+                                                        SnapsToDevicePixels="True">
+                                                    <Path Data="M 0 0 L 4 4 L 8 0"
+                                                          Stroke="{DynamicResource ImeSubTextBrush}"
+                                                          StrokeThickness="1.5"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ToggleBd" Property="Background" Value="{DynamicResource ImeHoverBgBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </Grid>
+                            </Border>
+
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Fade"
+                                   VerticalOffset="4">
+                                <Border MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Background="{DynamicResource ImeSurfaceBrush}"
+                                        BorderBrush="{DynamicResource ImeBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="0,3"
+                                        SnapsToDevicePixels="True">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="12"
+                                                          ShadowDepth="3"
+                                                          Direction="270"
+                                                          Opacity="0.85"
+                                                          Color="{DynamicResource ImeShadowColor}" />
+                                    </Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Fluent TextBox Style -->
         <Style x:Key="ImeTextBoxStyle" TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource ImeSurfaceBrush}" />
@@ -1650,10 +1773,11 @@
 
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Text="Nhóm" Style="{StaticResource ImeMutedTextStyle}" Margin="0,0,0,3" />
-                                            <TextBox Text="{Binding EditCategory, UpdateSourceTrigger=PropertyChanged}"
-                                                     Style="{StaticResource ImeTextBoxStyle}"
-                                                     MaxLength="32"
-                                                     ToolTip="Ví dụ: Chung, Giao tiếp, Công việc, Kinh doanh" />
+                                            <ComboBox IsEditable="True"
+                                                      ItemsSource="{Binding EditableCategories}"
+                                                      Text="{Binding EditCategory, UpdateSourceTrigger=PropertyChanged}"
+                                                      Style="{StaticResource ImeEditableComboBoxStyle}"
+                                                      ToolTip="Chọn nhóm có sẵn hoặc nhập tên nhóm mới (ví dụ: Chung, Giao tiếp, Công việc, Kinh doanh)" />
                                         </StackPanel>
                                     </Grid>
 
