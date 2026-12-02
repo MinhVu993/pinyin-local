@@ -156,7 +156,9 @@ public sealed class CandidateViewModel : ObservableObject
         var isLearning = result.DisplayMode == CandidateDisplayMode.Learning;
         IsLearningMode = isLearning;
         IsCompactMode = !isLearning;
-        ModeBadge = isLearning ? "Học" : "Gọn";
+        ModeBadge = CompositionDisplay.StartsWith('/')
+            ? "Mẫu"
+            : (isLearning ? "Học" : "Gọn");
 
         var totalPages = Math.Max(1, result.TotalPages);
         var currentPageDisplay = Math.Clamp(result.CurrentPage + 1, 1, totalPages);

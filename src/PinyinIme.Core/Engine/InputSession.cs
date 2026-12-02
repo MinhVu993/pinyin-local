@@ -1,26 +1,39 @@
 using System.Text;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Pinyin;
+using PinyinIme.Core.Storage;
 using PinyinIme.Core.Text;
 
 namespace PinyinIme.Core.Engine;
 
 /// <summary>
 /// Deterministic, platform-independent IME key-event state machine managing CN/EN mode switching,
-/// Shift-tap detection, global hotkeys, Pinyin composition, candidate pagination, partial commits
-/// with undo support, and smart Chinese punctuation mapping.
+/// Shift-tap detection, global hotkeys, Pinyin composition, inline slash snippet commands,
+/// candidate pagination, partial commits with undo support, and smart Chinese punctuation mapping.
 /// </summary>
 public sealed class InputSession
 {
     private const long ShiftTapThresholdMs = 400L;
     private const int MaxLearnedAssembledPhraseRunes = 8;
 
+    private enum CompositionKind
+    {
+        None,
+        Pinyin,
+        SnippetCommand
+    }
+
     private readonly CandidateEngine _candidateEngine;
     private readonly PunctuationMapper _punctuationMapper;
+    private readonly ISnippetStore? _snippetStore;
+    private readonly Func<string?>? _clipboardTextProvider;
+    private readonly Func<DateTimeOffset> _clock;
     private readonly Stack<PartialCommitStep> _partialStack = new();
 
     private UserSettings _settings;
+    private CompositionKind _compositionKind;
     private string _rawPinyin = string.Empty;
+    private string _snippetQuery = string.Empty;
     private string _pendingCommittedText = string.Empty;
     private SegmentationPath? _bestPath;
     private IReadOnlyList<Candidate> _allCandidates = Array.Empty<Candidate>();
@@ -33,7 +46,7 @@ public sealed class InputSession
 
     public InputLanguageMode LanguageMode { get; private set; }
 
-    public bool IsComposing => _rawPinyin.Length > 0 || _pendingCommittedText.Length > 0;
+    public bool IsComposing => _compositionKind != CompositionKind.None;
 
     public string RawPinyin => _rawPinyin;
 
@@ -45,7 +58,10 @@ public sealed class InputSession
         CandidateEngine candidateEngine,
         PunctuationMapper punctuationMapper,
         UserSettings settings,
-        InputLanguageMode initialLanguage = InputLanguageMode.Chinese)
+        InputLanguageMode initialLanguage = InputLanguageMode.Chinese,
+        ISnippetStore? snippetStore = null,
+        Func<string?>? clipboardTextProvider = null,
+        Func<DateTimeOffset>? clock = null)
     {
         ArgumentNullException.ThrowIfNull(candidateEngine);
         ArgumentNullException.ThrowIfNull(punctuationMapper);
@@ -53,6 +69,9 @@ public sealed class InputSession
 
         _candidateEngine = candidateEngine;
         _punctuationMapper = punctuationMapper;
+        _snippetStore = snippetStore;
+        _clipboardTextProvider = clipboardTextProvider;
+        _clock = clock ?? (static () => DateTimeOffset.Now);
         _settings = settings.Clone();
         _settings.Clamp();
         LanguageMode = initialLanguage;
@@ -117,17 +136,31 @@ public sealed class InputSession
             return PassThrough();
         }
 
-        // 5. English mode passes everything else through
+        // 5. English mode: active snippet command, optional '/' trigger, or ASCII context tracking + pass-through
         if (LanguageMode == InputLanguageMode.English)
         {
-            _punctuationMapper.NotifyDigitOrAsciiChar('\0');
+            if (_compositionKind == CompositionKind.SnippetCommand)
+            {
+                return HandleSnippetComposingKey(keyEvent);
+            }
+
+            if (_settings.SnippetsInEnglishMode && CanTriggerSnippetMode(keyEvent))
+            {
+                return EnterSnippetCommandMode();
+            }
+
+            var enChar = ResolveCharacter(keyEvent);
+            _punctuationMapper.NotifyDigitOrAsciiChar(enChar ?? '\0');
             return PassThrough();
         }
 
         // 6 & 7. Chinese mode dispatch
-        return IsComposing
-            ? HandleChineseComposingKey(keyEvent)
-            : HandleChineseIdleKey(keyEvent);
+        return _compositionKind switch
+        {
+            CompositionKind.SnippetCommand => HandleSnippetComposingKey(keyEvent),
+            CompositionKind.Pinyin => HandleChineseComposingKey(keyEvent),
+            _ => HandleChineseIdleKey(keyEvent)
+        };
     }
 
     /// <summary>
@@ -138,6 +171,11 @@ public sealed class InputSession
         if (!IsComposing)
         {
             return PassThrough();
+        }
+
+        if (_compositionKind == CompositionKind.SnippetCommand)
+        {
+            return SelectSnippetOnPage(indexOnPage);
         }
 
         var pageCandidates = GetCurrentPageCandidates();
@@ -258,8 +296,16 @@ public sealed class InputSession
 
         if (IsComposing)
         {
-            RebuildPendingCommittedTextForScript();
-            RecomputeCandidates(resetNavigation: false);
+            if (_compositionKind == CompositionKind.SnippetCommand)
+            {
+                RecomputeSnippetCandidates(resetNavigation: false);
+            }
+            else
+            {
+                RebuildPendingCommittedTextForScript();
+                RecomputeCandidates(resetNavigation: false);
+            }
+
             return BuildComposingResult(handled: true, stateFlagsChanged: true);
         }
 
@@ -310,12 +356,19 @@ public sealed class InputSession
 
         if (IsComposing)
         {
-            if (scriptChanged)
+            if (_compositionKind == CompositionKind.SnippetCommand)
             {
-                RebuildPendingCommittedTextForScript();
+                RecomputeSnippetCandidates(resetNavigation: false);
             }
+            else
+            {
+                if (scriptChanged)
+                {
+                    RebuildPendingCommittedTextForScript();
+                }
 
-            RecomputeCandidates(resetNavigation: false);
+                RecomputeCandidates(resetNavigation: false);
+            }
         }
     }
 
@@ -372,7 +425,13 @@ public sealed class InputSession
         _shiftTapEligible = false;
 
         string? flushedText = null;
-        if (LanguageMode == InputLanguageMode.Chinese && IsComposing)
+        if (_compositionKind == CompositionKind.SnippetCommand)
+        {
+            flushedText = "/" + _snippetQuery;
+            ClearCompositionState();
+            _punctuationMapper.NotifyCommittedText(flushedText);
+        }
+        else if (LanguageMode == InputLanguageMode.Chinese && IsComposing)
         {
             flushedText = _pendingCommittedText + _rawPinyin;
             ClearCompositionState();
@@ -403,9 +462,16 @@ public sealed class InputSession
                 return PassThrough();
             }
 
+            _compositionKind = CompositionKind.Pinyin;
             _rawPinyin = letterLower.ToString();
             RecomputeCandidates(resetNavigation: true);
             return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // Inline '/' snippet command trigger (checked before general punctuation)
+        if (CanTriggerSnippetMode(keyEvent))
+        {
+            return EnterSnippetCommandMode();
         }
 
         // Printable characters (digits, punctuation, symbols)
@@ -728,6 +794,268 @@ public sealed class InputSession
         return items.Count > 0 ? items : null;
     }
 
+    private bool CanTriggerSnippetMode(ImeKeyEvent keyEvent)
+        => keyEvent.IsKeyDown
+            && keyEvent.Key == ImeKey.Slash
+            && !keyEvent.ShiftPressed
+            && !keyEvent.CtrlPressed
+            && !keyEvent.AltPressed
+            && !keyEvent.WinPressed
+            && _snippetStore is not null
+            && (LanguageMode == InputLanguageMode.Chinese || _settings.SnippetsInEnglishMode)
+            && !_punctuationMapper.IsSlashAsciiContext
+            && !_punctuationMapper.LastWasDigit;
+
+    private InputResult EnterSnippetCommandMode()
+    {
+        ClearCompositionState();
+        _compositionKind = CompositionKind.SnippetCommand;
+        _snippetQuery = string.Empty;
+        RecomputeSnippetCandidates(resetNavigation: true);
+        return BuildComposingResult(handled: true, stateFlagsChanged: false);
+    }
+
+    private InputResult HandleSnippetComposingKey(ImeKeyEvent keyEvent)
+    {
+        // 1. Literal "//" escape when query is empty
+        if (keyEvent.Key == ImeKey.Slash && !keyEvent.ShiftPressed)
+        {
+            if (_snippetQuery.Length == 0)
+            {
+                ClearCompositionState();
+                _punctuationMapper.NotifyCommittedText("//");
+                return BuildIdleResult(handled: true, commitText: "//", stateFlagsChanged: false);
+            }
+
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 2. Space: literal "/ " when query is empty; otherwise commit highlighted candidate or raw query
+        if (keyEvent.Key == ImeKey.Space)
+        {
+            if (_snippetQuery.Length == 0)
+            {
+                ClearCompositionState();
+                _punctuationMapper.NotifyCommittedText("/ ");
+                return BuildIdleResult(handled: true, commitText: "/ ", stateFlagsChanged: false);
+            }
+
+            if (_allCandidates.Count > 0)
+            {
+                return SelectSnippetOnPage(_selectedIndexOnPage);
+            }
+
+            return CommitRawSnippetCommand();
+        }
+
+        // 3. Digits 1..9 without Shift: select candidate on page when in range, else append to query
+        if (!keyEvent.ShiftPressed && keyEvent.Key is >= ImeKey.D1 and <= ImeKey.D9)
+        {
+            var digit = (keyEvent.Key - ImeKey.D1) + 1;
+            var indexOnPage = digit - 1;
+            var pageCandidates = GetCurrentPageCandidates();
+            if (digit <= GetEffectivePageSize() && indexOnPage < pageCandidates.Count)
+            {
+                return SelectSnippetOnPage(indexOnPage);
+            }
+
+            AppendSnippetQueryChar((char)('0' + digit));
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 4. Lowercase a..z without Shift
+        if (!keyEvent.ShiftPressed && keyEvent.Key is >= ImeKey.A and <= ImeKey.Z)
+        {
+            AppendSnippetQueryChar((char)('a' + (keyEvent.Key - ImeKey.A)));
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 5. Digit '0' without Shift
+        if (!keyEvent.ShiftPressed && keyEvent.Key == ImeKey.D0)
+        {
+            AppendSnippetQueryChar('0');
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 6. Hyphen '-' without Shift
+        if (!keyEvent.ShiftPressed && keyEvent.Key == ImeKey.Minus)
+        {
+            AppendSnippetQueryChar('-');
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 7. Underscore '_' (Shift+Minus or resolved '_')
+        var resolvedChar = ResolveCharacter(keyEvent);
+        if ((keyEvent.ShiftPressed && keyEvent.Key == ImeKey.Minus) || resolvedChar == '_')
+        {
+            AppendSnippetQueryChar('_');
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 8. Enter commits raw "/query" without expanding or recording usage
+        if (keyEvent.Key == ImeKey.Enter)
+        {
+            return CommitRawSnippetCommand();
+        }
+
+        // 9. Escape cancels snippet command mode
+        if (keyEvent.Key == ImeKey.Escape)
+        {
+            return CancelComposition();
+        }
+
+        // 10. Backspace deletes last query char, or cancels when query is empty
+        if (keyEvent.Key == ImeKey.Backspace)
+        {
+            if (_snippetQuery.Length > 0)
+            {
+                _snippetQuery = _snippetQuery[..^1];
+                RecomputeSnippetCandidates(resetNavigation: true);
+                return BuildComposingResult(handled: true, stateFlagsChanged: false);
+            }
+
+            return CancelComposition();
+        }
+
+        // 11. Arrow navigation
+        if (keyEvent.Key is ImeKey.Up or ImeKey.Left)
+        {
+            MoveSelection(-1);
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        if (keyEvent.Key is ImeKey.Down or ImeKey.Right)
+        {
+            MoveSelection(+1);
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        // 12. Pagination
+        if (keyEvent.Key == ImeKey.PageUp)
+        {
+            return PreviousPage();
+        }
+
+        if (keyEvent.Key == ImeKey.PageDown)
+        {
+            return NextPage();
+        }
+
+        // 13. Unmapped non-printable keys pass through cleanly
+        if (keyEvent.Key == ImeKey.Other && keyEvent.Character is null)
+        {
+            return PassThrough();
+        }
+
+        // 14. Other printable keys while in SnippetCommand are absorbed cleanly
+        return BuildComposingResult(handled: true, stateFlagsChanged: false);
+    }
+
+    private InputResult SelectSnippetOnPage(int indexOnPage)
+    {
+        var pageCandidates = GetCurrentPageCandidates();
+        if (indexOnPage < 0 || indexOnPage >= pageCandidates.Count)
+        {
+            return BuildComposingResult(handled: true, stateFlagsChanged: false);
+        }
+
+        var candidate = pageCandidates[indexOnPage];
+        var entry = _snippetStore?.GetById(candidate.SimplifiedText);
+        if (entry is null)
+        {
+            return CommitRawSnippetCommand();
+        }
+
+        var expanded = SnippetExpander.Expand(
+            entry.Content,
+            _clock(),
+            _settings.ScriptMode,
+            _candidateEngine.ScriptConverter,
+            _clipboardTextProvider);
+
+        ClearCompositionState();
+        _punctuationMapper.NotifyCommittedText(expanded.Text);
+        return BuildIdleResult(
+            handled: true,
+            commitText: expanded.Text,
+            stateFlagsChanged: false,
+            learnedItems: null,
+            cursorLeftSteps: expanded.CursorLeftSteps,
+            usedSnippetId: entry.Id);
+    }
+
+    private InputResult CommitRawSnippetCommand()
+    {
+        var committed = "/" + _snippetQuery;
+        ClearCompositionState();
+        _punctuationMapper.NotifyCommittedText(committed);
+        return BuildIdleResult(
+            handled: true,
+            commitText: committed,
+            stateFlagsChanged: false,
+            learnedItems: null,
+            cursorLeftSteps: 0,
+            usedSnippetId: null);
+    }
+
+    private void AppendSnippetQueryChar(char ch)
+    {
+        if (_snippetQuery.Length < SnippetEntry.MaxTriggerLength)
+        {
+            _snippetQuery += ch;
+            RecomputeSnippetCandidates(resetNavigation: true);
+        }
+    }
+
+    private void RecomputeSnippetCandidates(bool resetNavigation)
+    {
+        _bestPath = null;
+        var entries = _snippetStore is null
+            ? Array.Empty<SnippetEntry>()
+            : _snippetStore.SearchForCommand(_snippetQuery);
+
+        if (entries.Count == 0)
+        {
+            _allCandidates = Array.Empty<Candidate>();
+            _currentPage = 0;
+            _selectedIndexOnPage = 0;
+            return;
+        }
+
+        var mapped = new Candidate[entries.Count];
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            var preview = SnippetExpander.BuildSingleLineSnippetPreview(entry.Content);
+            var displayText = _candidateEngine.ConvertScript(preview, _settings.ScriptMode);
+
+            mapped[i] = new Candidate(
+                SimplifiedText: entry.Id,
+                DisplayText: displayText,
+                PinyinPlain: entry.Trigger,
+                PinyinTone: "/" + entry.Trigger,
+                HanViet: entry.Category,
+                MeaningVi: entry.Title,
+                ConsumedSyllables: 1,
+                Score: 1000.0 - i,
+                Kind: MatchKind.Utility);
+        }
+
+        _allCandidates = mapped;
+
+        if (resetNavigation)
+        {
+            _currentPage = 0;
+            _selectedIndexOnPage = 0;
+            return;
+        }
+
+        var totalPages = GetTotalPages();
+        _currentPage = Math.Clamp(_currentPage, 0, totalPages - 1);
+        var pageCount = GetCurrentPageCandidates().Count;
+        _selectedIndexOnPage = pageCount > 0 ? Math.Clamp(_selectedIndexOnPage, 0, pageCount - 1) : 0;
+    }
+
     private void RecomputeCandidates(bool resetNavigation)
     {
         if (_rawPinyin.Length == 0)
@@ -800,7 +1128,9 @@ public sealed class InputSession
 
     private void ClearCompositionState()
     {
+        _compositionKind = CompositionKind.None;
         _rawPinyin = string.Empty;
+        _snippetQuery = string.Empty;
         _pendingCommittedText = string.Empty;
         _partialStack.Clear();
         _bestPath = null;
@@ -856,7 +1186,9 @@ public sealed class InputSession
         bool handled,
         string? commitText,
         bool stateFlagsChanged,
-        IReadOnlyList<(string Phrase, string PinyinPlain)>? learnedItems = null)
+        IReadOnlyList<(string Phrase, string PinyinPlain)>? learnedItems = null,
+        int cursorLeftSteps = 0,
+        string? usedSnippetId = null)
         => new(
             Handled: handled,
             CommitText: commitText,
@@ -872,7 +1204,9 @@ public sealed class InputSession
             ScriptMode: _settings.ScriptMode,
             DisplayMode: _settings.DisplayMode,
             ChinesePunctuation: _settings.ChinesePunctuation,
-            LearnedItems: learnedItems);
+            LearnedItems: learnedItems,
+            CursorLeftSteps: cursorLeftSteps,
+            UsedSnippetId: usedSnippetId);
 
     private InputResult BuildComposingResult(bool handled, bool stateFlagsChanged)
     {
@@ -881,7 +1215,9 @@ public sealed class InputSession
         var selectedIndex = pageCandidates.Count > 0
             ? Math.Clamp(_selectedIndexOnPage, 0, pageCandidates.Count - 1)
             : 0;
-        var compositionDisplay = _candidateEngine.Segmenter.FormatForDisplay(_rawPinyin, _bestPath);
+        var compositionDisplay = _compositionKind == CompositionKind.SnippetCommand
+            ? "/" + _snippetQuery
+            : _candidateEngine.Segmenter.FormatForDisplay(_rawPinyin, _bestPath);
 
         return new InputResult(
             Handled: handled,
@@ -906,6 +1242,14 @@ public sealed class InputSession
         if (keyEvent.Character is char ch)
         {
             return ch;
+        }
+
+        if (keyEvent.Key is >= ImeKey.A and <= ImeKey.Z)
+        {
+            var baseChar = (char)('a' + (keyEvent.Key - ImeKey.A));
+            return (keyEvent.ShiftPressed ^ keyEvent.CapsLockOn)
+                ? char.ToUpperInvariant(baseChar)
+                : baseChar;
         }
 
         return keyEvent.Key switch

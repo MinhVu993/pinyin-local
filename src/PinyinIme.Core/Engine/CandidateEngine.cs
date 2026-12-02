@@ -32,6 +32,8 @@ public sealed class CandidateEngine
 
     public SyllableSegmenter Segmenter => _segmenter;
 
+    internal IScriptConverter ScriptConverter => _scriptConverter;
+
     public CandidateEngine(
         IDictionaryRepository dictionary,
         IUserLexiconStore userLexicon,

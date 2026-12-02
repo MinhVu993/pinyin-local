@@ -16,7 +16,8 @@ public sealed record InputResult(
     CandidateDisplayMode DisplayMode,
     bool ChinesePunctuation,
     IReadOnlyList<(string Phrase, string PinyinPlain)>? LearnedItems = null,
-    int CursorLeftSteps = 0)
+    int CursorLeftSteps = 0,
+    string? UsedSnippetId = null)
 {
     public static InputResult PassThrough(
         InputLanguageMode lang,
@@ -40,5 +41,6 @@ public sealed record InputResult(
             DisplayMode: display,
             ChinesePunctuation: cnPunct,
             LearnedItems: null,
-            CursorLeftSteps: cursorLeftSteps);
+            CursorLeftSteps: cursorLeftSteps,
+            UsedSnippetId: null);
 }

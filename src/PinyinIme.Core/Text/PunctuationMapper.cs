@@ -53,6 +53,11 @@ public sealed class PunctuationMapper
     public bool IsSlashAsciiContext => _asciiContextLatched || IsWindowsDriveColonCurrentToken();
 
     /// <summary>
+    /// Returns <see langword="true"/> when the most recent tracked ASCII character was a digit (<c>'0'..'9'</c>).
+    /// </summary>
+    public bool LastWasDigit => _lastWasDigit;
+
+    /// <summary>
     /// Returns <see langword="true"/> when <paramref name="ch"/> should auto-commit the active
     /// Chinese composition and emit mapped Chinese punctuation (excludes <c>'</c>, <c>-</c>, <c>=</c>).
     /// </summary>
