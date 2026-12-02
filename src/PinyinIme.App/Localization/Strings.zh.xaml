@@ -293,6 +293,7 @@
     <sys:String x:Key="Str_Tray_LearningMode">学习模式（完整）(Ctrl+Shift+L)</sys:String>
     <sys:String x:Key="Str_Tray_CnPunct">中文标点符号 (Ctrl+.)</sys:String>
     <sys:String x:Key="Str_Tray_QuickSkin">快速切换皮肤</sys:String>
+    <sys:String x:Key="Str_Tray_UiLanguage">界面语言</sys:String>
     <sys:String x:Key="Str_Tray_Handwriting">✍ 汉字手写板 (Ctrl+Shift+H)</sys:String>
     <sys:String x:Key="Str_Tray_Voice">🎙 中文语音输入 (Ctrl+Shift+V)</sys:String>
     <sys:String x:Key="Str_Tray_SnippetPalette">📋 快捷短语面板 (Ctrl+Shift+P)</sys:String>
@@ -323,3 +324,4 @@
     <sys:String x:Key="Str_Balloon_AnchorResetBody">候选窗将自动跟随文本输入光标位置。</sys:String>
 
 </ResourceDictionary>
+

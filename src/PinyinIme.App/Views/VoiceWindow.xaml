@@ -48,7 +48,7 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="🎙 Nhập giọng nói tiếng Trung (Offline)"
+                            <TextBlock Text="{DynamicResource Str_Voice_Title}"
                                        FontFamily="{StaticResource ImeUiFont}"
                                        FontSize="13.5"
                                        FontWeight="SemiBold"
@@ -56,7 +56,7 @@
                                        VerticalAlignment="Center" />
                             <Border Style="{StaticResource ImeAccentBadgeBorderStyle}" Margin="8,0,0,0">
                                 <TextBlock x:Name="ModelStatusBadge"
-                                           Text="Chưa tải"
+                                           Text="{DynamicResource Str_Voice_StatusNotDownloaded}"
                                            Style="{StaticResource ImeAccentBadgeTextStyle}" />
                             </Border>
                         </StackPanel>
@@ -68,7 +68,7 @@
                                 FontSize="12"
                                 Style="{StaticResource ImePagerButtonStyle}"
                                 Click="CloseButton_Click"
-                                ToolTip="Đóng (Ctrl+Shift+V)" />
+                                ToolTip="{DynamicResource Str_Voice_CloseTooltip}" />
                     </Grid>
                 </Border>
 
@@ -83,7 +83,7 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Micro thu âm"
+                            <TextBlock Text="{DynamicResource Str_Voice_LabelMic}"
                                        FontSize="11.5"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ImeMutedBrush}"
@@ -96,7 +96,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Model Whisper (Offline)"
+                            <TextBlock Text="{DynamicResource Str_Voice_LabelModel}"
                                        FontSize="11.5"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ImeMutedBrush}"
@@ -105,9 +105,9 @@
                                       Height="30"
                                       FontSize="12"
                                       SelectionChanged="ModelCombo_SelectionChanged">
-                                <ComboBoxItem Content="Tiny (~75 MB · Nhanh)" />
-                                <ComboBoxItem Content="Base (~142 MB · Khuyên dùng)" />
-                                <ComboBoxItem Content="Small (~466 MB · Chuẩn nhất)" />
+                                <ComboBoxItem Content="{DynamicResource Str_Voice_ModelTiny}" />
+                                <ComboBoxItem Content="{DynamicResource Str_Voice_ModelBase}" />
+                                <ComboBoxItem Content="{DynamicResource Str_Voice_ModelSmall}" />
                             </ComboBox>
                         </StackPanel>
                     </Grid>
@@ -129,7 +129,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DownloadInfoText"
                                            Grid.Column="0"
-                                           Text="Cần tải model Whisper 1 lần để nhận dạng offline."
+                                           Text="{DynamicResource Str_Voice_DownloadPrompt}"
                                            FontSize="12"
                                            Foreground="{DynamicResource ImeSubTextBrush}"
                                            TextWrapping="Wrap"
@@ -137,7 +137,7 @@
                                            Margin="0,0,10,0" />
                                 <Button x:Name="DownloadButton"
                                         Grid.Column="1"
-                                        Content="⬇ Tải model"
+                                        Content="{DynamicResource Str_Voice_BtnDownload}"
                                         Style="{StaticResource ImePrimaryButtonStyle}"
                                         Click="DownloadButton_Click" />
                             </Grid>
@@ -166,7 +166,7 @@
 
                                 <Button x:Name="RecordButton"
                                         Grid.Column="0"
-                                        Content="🎙 Bắt đầu nói tiếng Trung"
+                                        Content="{DynamicResource Str_Voice_BtnStartRecord}"
                                         Style="{StaticResource ImePrimaryButtonStyle}"
                                         Height="36"
                                         FontSize="13"
@@ -196,7 +196,7 @@
                             </Border>
 
                             <TextBlock x:Name="StatusHintText"
-                                       Text="Nhấn 'Bắt đầu nói', đọc câu tiếng Trung rồi nhấn 'Dừng &amp; Chèn'."
+                                       Text="{DynamicResource Str_Voice_HintInitial}"
                                        FontSize="11.5"
                                        Foreground="{DynamicResource ImeMutedBrush}"
                                        Margin="0,6,0,0"
@@ -226,20 +226,20 @@
 
                         <CheckBox x:Name="AutoCommitCheck"
                                   Grid.Column="0"
-                                  Content="Tự động chèn khi dừng"
+                                  Content="{DynamicResource Str_Voice_AutoCommit}"
                                   Style="{StaticResource ImeCheckBoxStyle}"
                                   VerticalAlignment="Center"
                                   Checked="AutoCommitCheck_Changed"
                                   Unchecked="AutoCommitCheck_Changed" />
 
                         <Button Grid.Column="1"
-                                Content="Xóa"
+                                Content="{DynamicResource Str_Common_Clear}"
                                 Style="{StaticResource ImeSecondaryButtonStyle}"
                                 Click="ClearButton_Click"
                                 Margin="0,0,6,0" />
 
                         <Button Grid.Column="2"
-                                Content="Chèn chữ"
+                                Content="{DynamicResource Str_Voice_BtnInsert}"
                                 Style="{StaticResource ImePrimaryButtonStyle}"
                                 Click="InsertButton_Click" />
                     </Grid>

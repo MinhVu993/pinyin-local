@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using PinyinIme.App.Localization;
 using PinyinIme.App.Native;
 using PinyinIme.App.ViewModels;
 using PinyinIme.App.Views;
@@ -90,6 +91,7 @@ public sealed class ImeCoordinator : IDisposable
         _settings = loadedSettings;
         _settings.Clamp();
 
+        LocalizationManager.ApplyLanguage(_settings.UiLanguage);
         ThemeManager.ApplySkin(_settings.SkinId);
 
         if (_startupService.IsEnabled() != _settings.StartWithWindows)
@@ -101,8 +103,8 @@ public sealed class ImeCoordinator : IDisposable
         if (dictPath is null)
         {
             System.Windows.MessageBox.Show(
-                "Không tìm thấy tệp từ điển 'data\\pinyin_dict.db'.\nVui lòng kiểm tra lại thư mục cài đặt của Pinyin Việt và thử mở lại ứng dụng.",
-                "Thiếu dữ liệu từ điển — Pinyin Việt",
+                LocalizationManager.Get("Str_Msg_MissingDictBody"),
+                LocalizationManager.Get("Str_Msg_MissingDictTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             return false;
@@ -150,6 +152,7 @@ public sealed class ImeCoordinator : IDisposable
             _trayIcon.ToggleDisplayModeRequested += OnToggleDisplayModeRequested;
             _trayIcon.TogglePunctuationRequested += OnTogglePunctuationRequested;
             _trayIcon.SkinSelected += OnSkinSelectedFromTray;
+            _trayIcon.UiLanguageSelected += OnUiLanguageSelectedFromTray;
             _trayIcon.OpenHandwritingRequested += ToggleHandwritingWindow;
             _trayIcon.OpenVoiceRequested += ToggleVoiceWindow;
             _trayIcon.OpenSnippetPaletteRequested += ToggleSnippetPaletteWindow;
@@ -161,27 +164,28 @@ public sealed class ImeCoordinator : IDisposable
                 _settings.ScriptMode,
                 _settings.DisplayMode,
                 _settings.ChinesePunctuation,
-                _settings.SkinId);
+                _settings.SkinId,
+                _settings.UiLanguage);
 
             if (settingsRecovered)
             {
                 _trayIcon.ShowBalloon(
-                    "Đã khôi phục cài đặt",
-                    "Tệp settings.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
+                    LocalizationManager.Get("Str_Balloon_SettingsRecoveredTitle"),
+                    LocalizationManager.Get("Str_Balloon_SettingsRecoveredBody"));
             }
 
             if (_userLexicon.RecoveredFromCorruption)
             {
                 _trayIcon.ShowBalloon(
-                    "Đã khôi phục dữ liệu người dùng",
-                    "Tệp user_data.db cũ bị hỏng đã được sao lưu và khởi tạo lại sạch sẽ.");
+                    LocalizationManager.Get("Str_Balloon_UserDbRecoveredTitle"),
+                    LocalizationManager.Get("Str_Balloon_UserDbRecoveredBody"));
             }
 
             if (_snippetStore.RecoveredFromCorruption)
             {
                 _trayIcon.ShowBalloon(
-                    "Đã khôi phục kho đoạn mẫu",
-                    "Tệp snippets.json cũ bị hỏng đã được sao lưu và tạo lại mặc định.");
+                    LocalizationManager.Get("Str_Balloon_SnippetsRecoveredTitle"),
+                    LocalizationManager.Get("Str_Balloon_SnippetsRecoveredBody"));
             }
 
             var initialFg = Win32Native.GetForegroundWindow();
@@ -204,8 +208,8 @@ public sealed class ImeCoordinator : IDisposable
         {
             Dispose();
             System.Windows.MessageBox.Show(
-                $"Không thể khởi động Pinyin Việt:\n{ex.Message}",
-                "Lỗi khởi động — Pinyin Việt",
+                LocalizationManager.Format("Str_Msg_StartupErrorBodyFormat", ex.Message),
+                LocalizationManager.Get("Str_Msg_StartupErrorTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             return false;
@@ -215,8 +219,8 @@ public sealed class ImeCoordinator : IDisposable
     public void ShowStartupBalloon()
     {
         _trayIcon?.ShowBalloon(
-            "Pinyin Việt đang chạy",
-            "Nhấn Shift hoặc Ctrl+Space để chuyển Trung ↔ Anh. Click phải biểu tượng khay để mở Cài đặt.");
+            LocalizationManager.Get("Str_Balloon_RunningTitle"),
+            LocalizationManager.Get("Str_Balloon_RunningBody"));
     }
 
     public void OpenSettingsWindow()
@@ -318,8 +322,8 @@ public sealed class ImeCoordinator : IDisposable
             if (hwPath is null)
             {
                 _trayIcon?.ShowBalloon(
-                    "Thiếu dữ liệu viết tay",
-                    "Không tìm thấy tệp 'data\\handwriting_strokes.bin'.");
+                    LocalizationManager.Get("Str_Balloon_MissingHandwritingTitle"),
+                    LocalizationManager.Get("Str_Balloon_MissingHandwritingBody"));
                 return;
             }
 
@@ -738,8 +742,8 @@ public sealed class ImeCoordinator : IDisposable
         {
             _uipiHintShown = true;
             _trayIcon?.ShowBalloon(
-                "Không thể gõ vào cửa sổ quyền Admin",
-                "Cửa sổ hiện tại đang chạy quyền Administrator. Click phải biểu tượng Pinyin Việt → 'Khởi động lại với quyền Administrator' để gõ.");
+                LocalizationManager.Get("Str_Balloon_UipiBlockedTitle"),
+                LocalizationManager.Get("Str_Balloon_UipiBlockedBody"));
         }
     }
 
@@ -998,6 +1002,44 @@ public sealed class ImeCoordinator : IDisposable
         SaveSettingsSafe(settingsSnapshot);
     }
 
+    private void OnUiLanguageSelectedFromTray(UiLanguage language)
+    {
+        if (_disposed || _inputSession is null)
+        {
+            return;
+        }
+
+        InputLanguageMode lang;
+        UserSettings settingsSnapshot;
+
+        lock (_sessionLock)
+        {
+            if (_settings.UiLanguage == language)
+            {
+                return;
+            }
+
+            _settings.UiLanguage = language;
+            _settings.Clamp();
+            _inputSession.UpdateSettings(_settings);
+            lang = _inputSession.LanguageMode;
+            settingsSnapshot = _settings.Clone();
+        }
+
+        LocalizationManager.ApplyLanguage(settingsSnapshot.UiLanguage);
+        _trayIcon?.RefreshLocalizedTexts();
+        _trayIcon?.UpdateState(
+            lang,
+            settingsSnapshot.ScriptMode,
+            settingsSnapshot.DisplayMode,
+            settingsSnapshot.ChinesePunctuation,
+            settingsSnapshot.SkinId,
+            settingsSnapshot.UiLanguage);
+
+        _settingsViewModel?.SyncFromState(settingsSnapshot, lang);
+        SaveSettingsSafe(settingsSnapshot);
+    }
+
     private void OnSettingsChangedFromWindow(UserSettings updated)
     {
         if (_disposed || _inputSession is null)
@@ -1009,12 +1051,14 @@ public sealed class ImeCoordinator : IDisposable
         UserSettings settingsSnapshot;
         bool skinChanged;
         bool startupChanged;
+        bool uiLanguageChanged;
 
         lock (_sessionLock)
         {
             skinChanged = !string.Equals(_settings.SkinId, updated.SkinId, StringComparison.OrdinalIgnoreCase)
                           || _settings.Theme != updated.Theme;
             startupChanged = _settings.StartWithWindows != updated.StartWithWindows;
+            uiLanguageChanged = _settings.UiLanguage != updated.UiLanguage;
 
             // Preserve manual anchor coordinates managed by CandidateWindow dragging.
             updated.ManualAnchorX = _settings.ManualAnchorX;
@@ -1027,10 +1071,16 @@ public sealed class ImeCoordinator : IDisposable
             settingsSnapshot = _settings.Clone();
         }
 
+        if (uiLanguageChanged)
+        {
+            LocalizationManager.ApplyLanguage(settingsSnapshot.UiLanguage);
+            _trayIcon?.RefreshLocalizedTexts();
+        }
+
         if (skinChanged)
         {
             ThemeManager.ApplySkin(settingsSnapshot.SkinId);
-        _handwritingWindow?.SyncPenColor();
+            _handwritingWindow?.SyncPenColor();
         }
 
         if (startupChanged)
@@ -1048,7 +1098,8 @@ public sealed class ImeCoordinator : IDisposable
             settingsSnapshot.ScriptMode,
             settingsSnapshot.DisplayMode,
             settingsSnapshot.ChinesePunctuation,
-            settingsSnapshot.SkinId);
+            settingsSnapshot.SkinId,
+            settingsSnapshot.UiLanguage);
 
         SaveSettingsSafe(settingsSnapshot);
     }
@@ -1070,7 +1121,9 @@ public sealed class ImeCoordinator : IDisposable
         }
 
         SaveSettingsSafe(settingsSnapshot);
-        _trayIcon?.ShowBalloon("Đã đặt lại vị trí neo", "Khung gợi ý sẽ tự động bám theo vị trí con trỏ văn bản.");
+        _trayIcon?.ShowBalloon(
+            LocalizationManager.Get("Str_Balloon_AnchorResetTitle"),
+            LocalizationManager.Get("Str_Balloon_AnchorResetBody"));
     }
 
     private void OnLexiconChanged()
@@ -1357,6 +1410,7 @@ public sealed class ImeCoordinator : IDisposable
             {
                 _settingsViewModel.Snippets.SnippetsChanged -= OnSnippetsChanged;
             }
+            _settingsViewModel.Dispose();
             _settingsViewModel = null;
         }
 
@@ -1393,6 +1447,7 @@ public sealed class ImeCoordinator : IDisposable
 
         if (_trayIcon is not null)
         {
+            _trayIcon.UiLanguageSelected -= OnUiLanguageSelectedFromTray;
             _trayIcon.OpenSnippetPaletteRequested -= ToggleSnippetPaletteWindow;
             _trayIcon.Dispose();
             _trayIcon = null;

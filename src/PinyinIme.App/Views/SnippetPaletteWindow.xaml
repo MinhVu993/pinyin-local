@@ -73,7 +73,7 @@
                                  CaretBrush="{DynamicResource ImeTextBrush}"
                                  SelectionBrush="{DynamicResource ImeAccentBrush}" />
 
-                        <TextBlock Text="Tìm theo mã tắt (/sig), tiêu đề, nhóm hoặc nội dung..."
+                        <TextBlock Text="{DynamicResource Str_Palette_SearchPlaceholder}"
                                    FontFamily="{StaticResource ImeUiFont}"
                                    FontSize="13.5"
                                    Foreground="{DynamicResource ImeMutedBrush}"
@@ -97,7 +97,7 @@
                             Style="{StaticResource ImeBadgeBorderStyle}"
                             Padding="8,3"
                             Margin="10,0,0,0">
-                        <TextBlock Text="Esc đóng · Enter chèn"
+                        <TextBlock Text="{DynamicResource Str_Palette_HintEscEnter}"
                                    Style="{StaticResource ImeBadgeTextStyle}" />
                     </Border>
                 </Grid>
@@ -296,7 +296,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Text="Không tìm thấy đoạn mẫu phù hợp."
+                <TextBlock Text="{DynamicResource Str_Palette_Empty}"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
                            FontFamily="{StaticResource ImeUiFont}"
                            FontSize="12.5"
@@ -315,7 +315,7 @@
                     CornerRadius="8"
                     Padding="10,8">
                 <StackPanel>
-                    <TextBlock Text="XEM TRƯỚC KẾT QUẢ BUNG"
+                    <TextBlock Text="{DynamicResource Str_Palette_PreviewHeader}"
                                FontFamily="{StaticResource ImeUiFont}"
                                FontSize="10"
                                FontWeight="SemiBold"
@@ -334,7 +334,7 @@
                                        Foreground="{DynamicResource ImeTextBrush}"
                                        TextWrapping="Wrap" />
 
-                            <TextBlock Text="Chưa chọn đoạn mẫu."
+                            <TextBlock Text="{DynamicResource Str_Palette_NoSelection}"
                                        Visibility="{Binding HasNoSelection, Converter={StaticResource BoolToVisibility}}"
                                        FontFamily="{StaticResource ImeUiFont}"
                                        FontSize="12"
@@ -360,7 +360,7 @@
                     <StackPanel Grid.Column="0"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
-                        <TextBlock Text="↑↓ chọn · Enter / Click đúp chèn ngay · "
+                        <TextBlock Text="{DynamicResource Str_Palette_FooterHint}"
                                    FontFamily="{StaticResource ImeUiFont}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource ImeMutedBrush}"
@@ -374,7 +374,7 @@
                     </StackPanel>
 
                     <Button Grid.Column="1"
-                            Content="Chèn ngay"
+                            Content="{DynamicResource Str_Palette_BtnInsert}"
                             Command="{Binding CommitSelectedCommand}"
                             Style="{StaticResource ImePrimaryButtonStyle}"
                             Padding="14,6"

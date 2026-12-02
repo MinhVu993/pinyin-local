@@ -293,6 +293,7 @@
     <sys:String x:Key="Str_Tray_LearningMode">Chế độ Học tập (Đầy đủ) (Ctrl+Shift+L)</sys:String>
     <sys:String x:Key="Str_Tray_CnPunct">Dấu câu tiếng Trung (Ctrl+.)</sys:String>
     <sys:String x:Key="Str_Tray_QuickSkin">Đổi nhanh Skin</sys:String>
+    <sys:String x:Key="Str_Tray_UiLanguage">Ngôn ngữ giao diện</sys:String>
     <sys:String x:Key="Str_Tray_Handwriting">✍ Bảng viết tay chữ Hán (Ctrl+Shift+H)</sys:String>
     <sys:String x:Key="Str_Tray_Voice">🎙 Nhập giọng nói tiếng Trung (Ctrl+Shift+V)</sys:String>
     <sys:String x:Key="Str_Tray_SnippetPalette">📋 Kho đoạn mẫu nhanh (Ctrl+Shift+P)</sys:String>
@@ -323,3 +324,4 @@
     <sys:String x:Key="Str_Balloon_AnchorResetBody">Khung gợi ý sẽ tự động bám theo vị trí con trỏ văn bản.</sys:String>
 
 </ResourceDictionary>
+

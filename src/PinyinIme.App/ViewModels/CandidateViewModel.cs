@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using PinyinIme.App.Localization;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Text;
 
@@ -17,7 +18,7 @@ public sealed class CandidateViewModel : ObservableObject
     private string _compositionDisplay = string.Empty;
     private string _scriptBadge = "简";
     private string _punctuationBadge = "。";
-    private string _modeBadge = "Học";
+    private string _modeBadge = LocalizationManager.Get("Str_Candidate_ModeLearning");
     private string _pageInfo = "1/1";
     private bool _canGoPrev;
     private bool _canGoNext;
@@ -164,8 +165,10 @@ public sealed class CandidateViewModel : ObservableObject
         IsLearningMode = isLearning;
         IsCompactMode = !isLearning;
         ModeBadge = CompositionDisplay.StartsWith('/')
-            ? "Mẫu"
-            : (isLearning ? "Học" : "Gọn");
+            ? LocalizationManager.Get("Str_Candidate_ModeSnippet")
+            : (isLearning
+                ? LocalizationManager.Get("Str_Candidate_ModeLearning")
+                : LocalizationManager.Get("Str_Candidate_ModeCompact"));
 
         var totalPages = Math.Max(1, result.TotalPages);
         var currentPageDisplay = Math.Clamp(result.CurrentPage + 1, 1, totalPages);

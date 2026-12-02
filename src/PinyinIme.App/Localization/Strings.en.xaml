@@ -293,6 +293,7 @@
     <sys:String x:Key="Str_Tray_LearningMode">Learning Mode (Full) (Ctrl+Shift+L)</sys:String>
     <sys:String x:Key="Str_Tray_CnPunct">Chinese Punctuation (Ctrl+.)</sys:String>
     <sys:String x:Key="Str_Tray_QuickSkin">Quick Skin</sys:String>
+    <sys:String x:Key="Str_Tray_UiLanguage">Interface Language</sys:String>
     <sys:String x:Key="Str_Tray_Handwriting">✍ Chinese Handwriting Pad (Ctrl+Shift+H)</sys:String>
     <sys:String x:Key="Str_Tray_Voice">🎙 Chinese Voice Input (Ctrl+Shift+V)</sys:String>
     <sys:String x:Key="Str_Tray_SnippetPalette">📋 Quick Snippets Palette (Ctrl+Shift+P)</sys:String>
@@ -323,3 +324,4 @@
     <sys:String x:Key="Str_Balloon_AnchorResetBody">The candidate window will automatically follow your text caret.</sys:String>
 
 </ResourceDictionary>
+

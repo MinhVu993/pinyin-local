@@ -4,8 +4,10 @@ using System.Windows.Ink;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using PinyinIme.App.Localization;
 using PinyinIme.App.Native;
 using PinyinIme.Core.Handwriting;
+using PinyinIme.Core.Models;
 
 namespace PinyinIme.App.Views;
 
@@ -28,6 +30,8 @@ public partial class HandwritingWindow : Window
         _recognizeFunc = recognizeFunc ?? throw new ArgumentNullException(nameof(recognizeFunc));
         InitializeComponent();
         SyncPenColor();
+        UpdateStrokeCountBadge(0);
+        LocalizationManager.LanguageChanged += OnLanguageChanged;
     }
 
     public event Action<string>? CharacterSelected;
@@ -56,9 +60,26 @@ public partial class HandwritingWindow : Window
     {
         DrawingCanvas.Strokes.Clear();
         MatchesList.ItemsSource = null;
-        StrokeCountBadge.Text = "0 nét";
+        UpdateStrokeCountBadge(0);
         EmptyHintText.Visibility = Visibility.Visible;
         NoMatchHintText.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateStrokeCountBadge(int strokeCount)
+    {
+        StrokeCountBadge.Text = LocalizationManager.Format("Str_Handwriting_StrokeCountFormat", strokeCount);
+    }
+
+    private void OnLanguageChanged(UiLanguage _)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            UpdateStrokeCountBadge(DrawingCanvas.Strokes.Count);
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(() => UpdateStrokeCountBadge(DrawingCanvas.Strokes.Count));
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -76,6 +97,7 @@ public partial class HandwritingWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        LocalizationManager.LanguageChanged -= OnLanguageChanged;
         _hwndSource?.RemoveHook(WndProc);
         base.OnClosed(e);
     }
@@ -99,7 +121,7 @@ public partial class HandwritingWindow : Window
     private void RunRecognition()
     {
         var strokeCount = DrawingCanvas.Strokes.Count;
-        StrokeCountBadge.Text = $"{strokeCount} nét";
+        UpdateStrokeCountBadge(strokeCount);
         EmptyHintText.Visibility = strokeCount == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         if (strokeCount == 0)

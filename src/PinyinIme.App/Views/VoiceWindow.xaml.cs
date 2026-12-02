@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using PinyinIme.App.Localization;
 using PinyinIme.App.Native;
 using PinyinIme.App.Services;
 using PinyinIme.Core.Models;
@@ -53,6 +54,7 @@ public partial class VoiceWindow : Window
 
         RefreshDevices();
         RefreshModelStatus();
+        LocalizationManager.LanguageChanged += OnLanguageChanged;
     }
 
     public event Action<string>? TextRecognizedForInsert;
@@ -81,9 +83,53 @@ public partial class VoiceWindow : Window
     {
         var model = SelectedModel;
         var ready = VoiceRecognitionService.IsModelDownloaded(model);
-        ModelStatusBadge.Text = ready ? "Sẵn sàng ✓" : "Chưa tải";
+        ModelStatusBadge.Text = LocalizationManager.Get(ready ? "Str_Voice_StatusReady" : "Str_Voice_StatusNotDownloaded");
         DownloadPanel.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         RecordButton.IsEnabled = ready && !_isTranscribing;
+    }
+
+    private void OnLanguageChanged(UiLanguage _)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            RefreshDynamicTexts();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(RefreshDynamicTexts);
+        }
+    }
+
+    private void RefreshDynamicTexts()
+    {
+        RefreshModelStatus();
+
+        DownloadButton.Content = LocalizationManager.Get(
+            _downloadCts is not null ? "Str_Voice_BtnCancelDownload" : "Str_Voice_BtnDownload");
+
+        if (_downloadCts is null && DownloadPanel.Visibility == Visibility.Visible)
+        {
+            DownloadInfoText.Text = LocalizationManager.Get("Str_Voice_DownloadPrompt");
+        }
+
+        if (_isTranscribing)
+        {
+            RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnTranscribing");
+            StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintProcessing");
+        }
+        else if (_voiceService.IsRecording)
+        {
+            RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnStopRecord");
+            StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintListening");
+        }
+        else
+        {
+            RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnStartRecord");
+            if (string.IsNullOrEmpty(TranscriptBox.Text))
+            {
+                StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintInitial");
+            }
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -101,6 +147,7 @@ public partial class VoiceWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        LocalizationManager.LanguageChanged -= OnLanguageChanged;
         _elapsedTimer.Stop();
         _downloadCts?.Cancel();
         _downloadCts?.Dispose();
@@ -153,37 +200,37 @@ public partial class VoiceWindow : Window
 
         var model = SelectedModel;
         _downloadCts = new CancellationTokenSource();
-        DownloadButton.Content = "Hủy tải";
+        DownloadButton.Content = LocalizationManager.Get("Str_Voice_BtnCancelDownload");
         DownloadProgressBar.Value = 0;
         DownloadProgressBar.Visibility = Visibility.Visible;
         ModelCombo.IsEnabled = false;
         RecordButton.IsEnabled = false;
-        DownloadInfoText.Text = $"Đang tải model Whisper {model}...";
+        DownloadInfoText.Text = LocalizationManager.Format("Str_Voice_DownloadingFormat", model);
 
         var progress = new Progress<double>(p =>
         {
             DownloadProgressBar.Value = p * 100.0;
-            DownloadInfoText.Text = $"Đang tải model Whisper {model}: {(int)(p * 100)}%";
+            DownloadInfoText.Text = LocalizationManager.Format("Str_Voice_DownloadingPctFormat", model, (int)(p * 100));
         });
 
         try
         {
             await VoiceRecognitionService.DownloadModelAsync(model, progress, _downloadCts.Token);
-            StatusHintText.Text = $"Đã tải xong model {model}! Bạn có thể nói tiếng Trung 100% offline.";
+            StatusHintText.Text = LocalizationManager.Format("Str_Voice_DownloadDoneFormat", model);
         }
         catch (OperationCanceledException)
         {
-            DownloadInfoText.Text = "Đã hủy tải model.";
+            DownloadInfoText.Text = LocalizationManager.Get("Str_Voice_DownloadCanceled");
         }
         catch (Exception ex)
         {
-            DownloadInfoText.Text = $"Lỗi tải model: {ex.Message}";
+            DownloadInfoText.Text = LocalizationManager.Format("Str_Voice_DownloadErrorFormat", ex.Message);
         }
         finally
         {
             _downloadCts.Dispose();
             _downloadCts = null;
-            DownloadButton.Content = "⬇ Tải model";
+            DownloadButton.Content = LocalizationManager.Get("Str_Voice_BtnDownload");
             DownloadProgressBar.Visibility = Visibility.Collapsed;
             ModelCombo.IsEnabled = true;
             RefreshModelStatus();
@@ -199,7 +246,7 @@ public partial class VoiceWindow : Window
             if (!VoiceRecognitionService.IsModelDownloaded(SelectedModel))
             {
                 RefreshModelStatus();
-                StatusHintText.Text = "Vui lòng tải model Whisper trước khi thu âm.";
+                StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintNeedModel");
                 return;
             }
 
@@ -210,14 +257,14 @@ public partial class VoiceWindow : Window
                 _recordStartUtc = DateTime.UtcNow;
                 TimerText.Text = "00:00";
                 _elapsedTimer.Start();
-                RecordButton.Content = "⏹ Dừng & Nhận dạng";
+                RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnStopRecord");
                 ModelCombo.IsEnabled = false;
                 DeviceCombo.IsEnabled = false;
-                StatusHintText.Text = "Đang nghe tiếng Trung... Hãy nói rõ rồi nhấn 'Dừng & Nhận dạng'.";
+                StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintListening");
             }
             catch (Exception ex)
             {
-                StatusHintText.Text = $"Không mở được micro: {ex.Message}";
+                StatusHintText.Text = LocalizationManager.Format("Str_Voice_HintMicErrorFormat", ex.Message);
             }
         }
         else
@@ -225,15 +272,15 @@ public partial class VoiceWindow : Window
             _elapsedTimer.Stop();
             _isTranscribing = true;
             RecordButton.IsEnabled = false;
-            RecordButton.Content = "⏳ Đang nhận dạng...";
-            StatusHintText.Text = "Whisper đang xử lý giọng nói offline...";
+            RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnTranscribing");
+            StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintProcessing");
 
             try
             {
                 var text = await _voiceService.StopAndTranscribeAsync(SelectedModel, _getScriptMode());
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    StatusHintText.Text = "Không nghe rõ câu tiếng Trung nào. Hãy thử nói gần micro hơn.";
+                    StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintNoSpeech");
                 }
                 else
                 {
@@ -241,22 +288,22 @@ public partial class VoiceWindow : Window
                     if (AutoCommitCheck.IsChecked == true)
                     {
                         TextRecognizedForInsert?.Invoke(text);
-                        StatusHintText.Text = $"Đã chèn: {text}";
+                        StatusHintText.Text = LocalizationManager.Format("Str_Voice_HintInsertedFormat", text);
                     }
                     else
                     {
-                        StatusHintText.Text = "Đã nhận dạng xong. Bấm 'Chèn chữ' để đưa vào ứng dụng.";
+                        StatusHintText.Text = LocalizationManager.Get("Str_Voice_HintDoneManual");
                     }
                 }
             }
             catch (Exception ex)
             {
-                StatusHintText.Text = $"Lỗi nhận dạng: {ex.Message}";
+                StatusHintText.Text = LocalizationManager.Format("Str_Voice_HintTranscribeErrorFormat", ex.Message);
             }
             finally
             {
                 _isTranscribing = false;
-                RecordButton.Content = "🎙 Bắt đầu nói tiếng Trung";
+                RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnStartRecord");
                 ModelCombo.IsEnabled = true;
                 DeviceCombo.IsEnabled = true;
                 RefreshModelStatus();
@@ -270,7 +317,7 @@ public partial class VoiceWindow : Window
         if (!string.IsNullOrEmpty(text))
         {
             TextRecognizedForInsert?.Invoke(text);
-            StatusHintText.Text = $"Đã chèn: {text}";
+            StatusHintText.Text = LocalizationManager.Format("Str_Voice_HintInsertedFormat", text);
         }
     }
 
@@ -285,7 +332,7 @@ public partial class VoiceWindow : Window
         {
             _elapsedTimer.Stop();
             _voiceService.CancelRecording();
-            RecordButton.Content = "🎙 Bắt đầu nói tiếng Trung";
+            RecordButton.Content = LocalizationManager.Get("Str_Voice_BtnStartRecord");
             ModelCombo.IsEnabled = true;
             DeviceCombo.IsEnabled = true;
         }

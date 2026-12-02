@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using PinyinIme.App.Localization;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Storage;
 using PinyinIme.Core.Text;
@@ -33,10 +34,24 @@ public sealed class SnippetPaletteCategoryChip : ObservableObject
 
 public sealed class SnippetPaletteViewModel : ObservableObject
 {
-    public const string AllCategory = "Tất cả";
-
     private const int MaxAllCategoryResults = 100;
     private const int SingleLinePreviewMaxChars = 64;
+
+    private static string AllCategoryLabel => LocalizationManager.Get("Str_Common_All");
+
+    private static bool IsAllCategory(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        var trimmed = value.Trim();
+        return string.Equals(trimmed, AllCategoryLabel, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "Tất cả", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "All", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "全部", StringComparison.OrdinalIgnoreCase);
+    }
 
     private readonly ISnippetStore _snippetStore;
     private readonly IScriptConverter _scriptConverter;
@@ -44,7 +59,8 @@ public sealed class SnippetPaletteViewModel : ObservableObject
 
     private ChineseScriptMode _scriptMode = ChineseScriptMode.Simplified;
     private string _searchQuery = string.Empty;
-    private string _selectedCategory = AllCategory;
+    private string _selectedCategory;
+    private bool _isAllCategorySelected = true;
     private SnippetPaletteItem? _selectedItem;
     private string _livePreviewText = string.Empty;
 
@@ -56,6 +72,7 @@ public sealed class SnippetPaletteViewModel : ObservableObject
         _snippetStore = snippetStore ?? throw new ArgumentNullException(nameof(snippetStore));
         _scriptConverter = scriptConverter ?? throw new ArgumentNullException(nameof(scriptConverter));
         _clipboardTextProvider = clipboardTextProvider;
+        _selectedCategory = AllCategoryLabel;
 
         SelectCategoryCommand = new RelayCommand<string>(SelectCategory);
         CommitSelectedCommand = new RelayCommand(CommitSelected, () => SelectedItem is not null);
@@ -89,9 +106,13 @@ public sealed class SnippetPaletteViewModel : ObservableObject
         get => _selectedCategory;
         set
         {
-            var normalized = string.IsNullOrWhiteSpace(value) ? AllCategory : value.Trim();
-            if (SetProperty(ref _selectedCategory, normalized))
+            var isAll = IsAllCategory(value);
+            var normalized = isAll ? AllCategoryLabel : value!.Trim();
+            if (_isAllCategorySelected != isAll || !string.Equals(_selectedCategory, normalized, StringComparison.Ordinal))
             {
+                _isAllCategorySelected = isAll;
+                _selectedCategory = normalized;
+                OnPropertyChanged();
                 SyncCategoryChipSelection();
                 RebuildItems();
             }
@@ -127,7 +148,20 @@ public sealed class SnippetPaletteViewModel : ObservableObject
 
     public bool HasNoSelection => SelectedItem is null;
 
-    public string ResultCountText => $"{Items.Count} mẫu";
+    public string ResultCountText => LocalizationManager.Format("Str_Palette_ResultCountFormat", Items.Count);
+
+    public void RefreshLocalizedStrings()
+    {
+        if (_isAllCategorySelected)
+        {
+            _selectedCategory = AllCategoryLabel;
+            OnPropertyChanged(nameof(SelectedCategory));
+        }
+
+        RebuildCategoryChips();
+        OnPropertyChanged(nameof(ResultCountText));
+        UpdateLivePreview();
+    }
 
     public void Refresh(ChineseScriptMode scriptMode, bool clearQuery = true)
     {
@@ -141,11 +175,17 @@ public sealed class SnippetPaletteViewModel : ObservableObject
                 OnPropertyChanged(nameof(SearchQuery));
             }
 
-            if (!string.Equals(_selectedCategory, AllCategory, StringComparison.OrdinalIgnoreCase))
+            if (!_isAllCategorySelected || !string.Equals(_selectedCategory, AllCategoryLabel, StringComparison.Ordinal))
             {
-                _selectedCategory = AllCategory;
+                _isAllCategorySelected = true;
+                _selectedCategory = AllCategoryLabel;
                 OnPropertyChanged(nameof(SelectedCategory));
             }
+        }
+        else if (_isAllCategorySelected && !string.Equals(_selectedCategory, AllCategoryLabel, StringComparison.Ordinal))
+        {
+            _selectedCategory = AllCategoryLabel;
+            OnPropertyChanged(nameof(SelectedCategory));
         }
 
         RebuildCategoryChips();
@@ -194,22 +234,22 @@ public sealed class SnippetPaletteViewModel : ObservableObject
 
     private void SelectCategory(string? category)
     {
-        SelectedCategory = string.IsNullOrWhiteSpace(category) ? AllCategory : category;
+        SelectedCategory = IsAllCategory(category) ? AllCategoryLabel : category!;
     }
 
     private void RebuildCategoryChips()
     {
         var categories = _snippetStore.GetCategories();
-        var activeFound = string.Equals(_selectedCategory, AllCategory, StringComparison.OrdinalIgnoreCase);
+        var allLabel = AllCategoryLabel;
+        var activeFound = _isAllCategorySelected;
 
         CategoryChips.Clear();
-        CategoryChips.Add(new SnippetPaletteCategoryChip(AllCategory, isSelected: activeFound));
+        CategoryChips.Add(new SnippetPaletteCategoryChip(allLabel, isSelected: activeFound));
 
         for (var i = 0; i < categories.Count; i++)
         {
             var category = categories[i];
-            if (string.IsNullOrWhiteSpace(category)
-                || string.Equals(category, AllCategory, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(category) || IsAllCategory(category))
             {
                 continue;
             }
@@ -226,7 +266,8 @@ public sealed class SnippetPaletteViewModel : ObservableObject
 
         if (!activeFound)
         {
-            _selectedCategory = AllCategory;
+            _isAllCategorySelected = true;
+            _selectedCategory = allLabel;
             OnPropertyChanged(nameof(SelectedCategory));
             if (CategoryChips.Count > 0)
             {
@@ -240,7 +281,9 @@ public sealed class SnippetPaletteViewModel : ObservableObject
         for (var i = 0; i < CategoryChips.Count; i++)
         {
             var chip = CategoryChips[i];
-            chip.IsSelected = string.Equals(chip.Name, _selectedCategory, StringComparison.OrdinalIgnoreCase);
+            chip.IsSelected = i == 0
+                ? _isAllCategorySelected
+                : (!_isAllCategorySelected && string.Equals(chip.Name, _selectedCategory, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -282,10 +325,7 @@ public sealed class SnippetPaletteViewModel : ObservableObject
 
     private IReadOnlyList<SnippetEntry> QueryMatchingEntries()
     {
-        var isAll = string.IsNullOrWhiteSpace(_selectedCategory)
-            || string.Equals(_selectedCategory, AllCategory, StringComparison.OrdinalIgnoreCase);
-
-        if (isAll)
+        if (_isAllCategorySelected)
         {
             return _snippetStore.SearchForCommand(_searchQuery, maxResults: MaxAllCategoryResults);
         }
@@ -316,6 +356,6 @@ public sealed class SnippetPaletteViewModel : ObservableObject
             DateTimeOffset.Now,
             _scriptMode,
             _scriptConverter,
-            clipboardProvider: static () => "[Clipboard]");
+            clipboardProvider: static () => LocalizationManager.Get("Str_Common_ClipboardPlaceholder"));
     }
 }

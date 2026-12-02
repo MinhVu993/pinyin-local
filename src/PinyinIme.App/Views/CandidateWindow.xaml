@@ -115,13 +115,13 @@
                                     Style="{StaticResource ImePagerButtonStyle}"
                                     IsEnabled="{Binding CanGoPrev}"
                                     Click="PrevPageButton_Click"
-                                    ToolTip="Trang trước" />
+                                    ToolTip="{DynamicResource Str_Candidate_PrevPageTooltip}" />
 
                             <Button Content="›"
                                     Style="{StaticResource ImePagerButtonStyle}"
                                     IsEnabled="{Binding CanGoNext}"
                                     Click="NextPageButton_Click"
-                                    ToolTip="Trang sau" />
+                                    ToolTip="{DynamicResource Str_Candidate_NextPageTooltip}" />
                         </StackPanel>
                     </Grid>
                 </Border>

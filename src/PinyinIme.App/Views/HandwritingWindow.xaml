@@ -56,7 +56,7 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="✍ Viết tay chữ Hán (Offline)"
+                            <TextBlock Text="{DynamicResource Str_Handwriting_Title}"
                                        FontFamily="{StaticResource ImeUiFont}"
                                        FontSize="13.5"
                                        FontWeight="SemiBold"
@@ -64,7 +64,7 @@
                                        VerticalAlignment="Center" />
                             <Border Style="{StaticResource ImeAccentBadgeBorderStyle}" Margin="8,0,0,0">
                                 <TextBlock x:Name="StrokeCountBadge"
-                                           Text="0 nét"
+                                           Text="0"
                                            Style="{StaticResource ImeAccentBadgeTextStyle}" />
                             </Border>
                         </StackPanel>
@@ -76,7 +76,7 @@
                                 FontSize="12"
                                 Style="{StaticResource ImePagerButtonStyle}"
                                 Click="CloseButton_Click"
-                                ToolTip="Đóng (Ctrl+Shift+H)" />
+                                ToolTip="{DynamicResource Str_Handwriting_CloseTooltip}" />
                     </Grid>
                 </Border>
 
@@ -98,7 +98,7 @@
                         </Canvas>
 
                         <TextBlock x:Name="EmptyHintText"
-                                   Text="Vẽ nét chữ Hán bằng chuột hoặc bút tại đây..."
+                                   Text="{DynamicResource Str_Handwriting_EmptyHint}"
                                    FontFamily="{StaticResource ImeUiFont}"
                                    FontSize="12.5"
                                    Foreground="{DynamicResource ImeMutedBrush}"
@@ -124,7 +124,7 @@
                         CornerRadius="10">
                     <Grid>
                         <TextBlock x:Name="NoMatchHintText"
-                                   Text="Chữ Hán gợi ý sẽ hiện ở đây — bấm để chèn thẳng vào ứng dụng đang gõ."
+                                   Text="{DynamicResource Str_Handwriting_NoMatchHint}"
                                    FontFamily="{StaticResource ImeUiFont}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource ImeMutedBrush}"
@@ -196,18 +196,18 @@
                     </Grid.ColumnDefinitions>
 
                     <Button Grid.Column="0"
-                            Content="↶ Hoàn tác nét"
+                            Content="{DynamicResource Str_Handwriting_BtnUndo}"
                             Style="{StaticResource ImeSecondaryButtonStyle}"
                             Click="UndoButton_Click"
                             Margin="0,0,8,0" />
 
                     <Button Grid.Column="1"
-                            Content="✕ Xóa hết"
+                            Content="{DynamicResource Str_Handwriting_BtnClear}"
                             Style="{StaticResource ImeSecondaryButtonStyle}"
                             Click="ClearButton_Click" />
 
                     <TextBlock Grid.Column="3"
-                               Text="Phím tắt: Ctrl+Shift+H"
+                               Text="{DynamicResource Str_Handwriting_ShortcutHint}"
                                FontFamily="{StaticResource ImeUiFont}"
                                FontSize="11.5"
                                Foreground="{DynamicResource ImeMutedBrush}"

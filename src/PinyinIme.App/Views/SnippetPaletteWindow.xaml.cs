@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using PinyinIme.App.Localization;
 using PinyinIme.App.Native;
 using PinyinIme.App.ViewModels;
 using PinyinIme.Core.Models;
@@ -26,6 +27,7 @@ public partial class SnippetPaletteWindow : Window
         DataContext = ViewModel;
 
         Deactivated += OnWindowDeactivated;
+        LocalizationManager.LanguageChanged += OnLanguageChanged;
     }
 
     public bool AllowClose { get; set; }
@@ -71,9 +73,22 @@ public partial class SnippetPaletteWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        LocalizationManager.LanguageChanged -= OnLanguageChanged;
         Deactivated -= OnWindowDeactivated;
         ViewModel.SnippetCommitted -= OnViewModelSnippetCommitted;
         base.OnClosed(e);
+    }
+
+    private void OnLanguageChanged(UiLanguage _)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            ViewModel.RefreshLocalizedStrings();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(() => ViewModel.RefreshLocalizedStrings());
+        }
     }
 
     private void OnViewModelSnippetCommitted(SnippetEntry entry, ExpandedSnippet expanded)
