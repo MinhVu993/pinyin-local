@@ -380,5 +380,13 @@
     <sys:String x:Key="Str_Stats_ResetConfirmTitle">清除输入统计 — Pinyin VG</sys:String>
     <sys:String x:Key="Str_Stats_ResetConfirmBody">确定要清除所有输入统计数据吗？&#10;（自定义词库和快捷短语将保留不变。）</sys:String>
 
+    <!-- Hover Translate -->
+    <sys:String x:Key="Str_General_HoverTranslateCheck">悬停查词：按住快捷键并将鼠标悬停在汉字上</sys:String>
+    <sys:String x:Key="Str_General_HoverModifierLabel">触发快捷键</sys:String>
+    <sys:String x:Key="Str_General_HoverMod_Alt">Alt（默认）</sys:String>
+    <sys:String x:Key="Str_General_HoverMod_Ctrl">Ctrl</sys:String>
+    <sys:String x:Key="Str_General_HoverMod_Shift">Shift</sys:String>
+    <sys:String x:Key="Str_Shortcut_HoverKey">Alt + 悬停</sys:String>
+    <sys:String x:Key="Str_Shortcut_HoverDesc">屏幕汉字即时悬停查词（拼音、汉越音与释义）</sys:String>
 </ResourceDictionary>
 

@@ -47,6 +47,13 @@ public enum VoiceModelSize
     Small
 }
 
+public enum HoverTranslateModifier
+{
+    Alt,
+    Ctrl,
+    Shift
+}
+
 public enum MatchKind
 {
     CustomWord,

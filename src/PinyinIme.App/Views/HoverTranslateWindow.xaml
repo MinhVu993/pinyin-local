@@ -1,0 +1,119 @@
+<Window x:Class="PinyinIme.App.Views.HoverTranslateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        MaxWidth="380"
+        IsHitTestVisible="False">
+    <Border Margin="8"
+            Background="{DynamicResource ImePopupBackgroundBrush}"
+            BorderBrush="{DynamicResource ImeBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            SnapsToDevicePixels="True">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16"
+                              ShadowDepth="4"
+                              Opacity="0.22"
+                              Color="{DynamicResource ImeShadowColor}" />
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- Header: Hanzi + PinyinTone + Hán-Việt pill -->
+            <Border Background="{DynamicResource ImeHeaderBackgroundBrush}"
+                    CornerRadius="11,11,0,0"
+                    Padding="12,8,12,8">
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HanziText"
+                               FontFamily="{StaticResource ImeHanziFont}"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource ImeTextBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBlock x:Name="PinyinText"
+                               FontFamily="{StaticResource ImeUiFont}"
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ImeAccentBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <Border x:Name="HanVietPill"
+                            Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                            VerticalAlignment="Center"
+                            Padding="7,2">
+                        <TextBlock x:Name="HanVietText"
+                                   FontFamily="{StaticResource ImeUiFont}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ImeAccentBrush}" />
+                    </Border>
+                </WrapPanel>
+            </Border>
+
+            <!-- Divider -->
+            <Border x:Name="BodyDivider"
+                    Height="1"
+                    Background="{DynamicResource ImeDividerBrush}" />
+
+            <!-- Body: Vietnamese Meaning -->
+            <Border x:Name="MeaningSection"
+                    Padding="12,8,12,8">
+                <TextBlock x:Name="MeaningText"
+                           FontFamily="{StaticResource ImeUiFont}"
+                           FontSize="13"
+                           Foreground="{DynamicResource ImeTextBrush}"
+                           TextWrapping="Wrap"
+                           LineHeight="19" />
+            </Border>
+
+            <!-- Optional compact per-char breakdown strip -->
+            <Border x:Name="BreakdownSection"
+                    Background="{DynamicResource ImeSurfaceBrush}"
+                    BorderBrush="{DynamicResource ImeDividerBrush}"
+                    BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,11,11"
+                    Padding="10,6,10,6">
+                <ItemsControl x:Name="BreakdownList">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource ImeBadgeBgBrush}"
+                                    CornerRadius="6"
+                                    Padding="6,3"
+                                    Margin="0,2,6,2">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Char}"
+                                               FontFamily="{StaticResource ImeHanziFont}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeTextBrush}"
+                                               Margin="0,0,4,0" />
+                                    <TextBlock Text="{Binding PinyinTone}"
+                                               FontFamily="{StaticResource ImeUiFont}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource ImeAccentBrush}"
+                                               Margin="0,0,4,0" />
+                                    <TextBlock Text="{Binding HanViet}"
+                                               FontFamily="{StaticResource ImeUiFont}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource ImeSubTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

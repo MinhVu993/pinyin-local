@@ -14,6 +14,8 @@ public interface IDictionaryRepository : IDisposable
 
     IReadOnlyList<DictEntry> QueryByMixedTokens(IReadOnlyList<SyllableToken> tokens, int limit = 40);
 
+    IReadOnlyList<DictEntry> QueryBySimplified(string simplified, int limit = 8);
+
     IReadOnlyList<CharReading> GetCharReadings(string pinyinPlain, int limit = 80);
 
     CharReading? GetBestReadingForChar(string ch, string? preferredPinyin = null);

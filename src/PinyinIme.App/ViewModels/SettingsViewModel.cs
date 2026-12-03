@@ -239,6 +239,45 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool EnableHoverTranslate
+    {
+        get => _settings.EnableHoverTranslate;
+        set
+        {
+            if (_settings.EnableHoverTranslate != value)
+            {
+                _settings.EnableHoverTranslate = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public int HoverModifierIndex
+    {
+        get => _settings.HoverTranslateModifier switch
+        {
+            HoverTranslateModifier.Ctrl => 1,
+            HoverTranslateModifier.Shift => 2,
+            _ => 0
+        };
+        set
+        {
+            var next = value switch
+            {
+                1 => HoverTranslateModifier.Ctrl,
+                2 => HoverTranslateModifier.Shift,
+                _ => HoverTranslateModifier.Alt
+            };
+            if (_settings.HoverTranslateModifier != next)
+            {
+                _settings.HoverTranslateModifier = next;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
     public bool ShiftToggleEnabled
     {
         get => _settings.ShiftToggleEnabled;
@@ -533,6 +572,8 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ChinesePunctuation));
             OnPropertyChanged(nameof(EnableLearning));
             OnPropertyChanged(nameof(EnableTypingStats));
+            OnPropertyChanged(nameof(EnableHoverTranslate));
+            OnPropertyChanged(nameof(HoverModifierIndex));
             OnPropertyChanged(nameof(ShiftToggleEnabled));
             OnPropertyChanged(nameof(SnippetsInEnglishMode));
             OnPropertyChanged(nameof(StartWithWindows));

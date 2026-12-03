@@ -67,6 +67,7 @@ public sealed class ImeCoordinator : IDisposable
     private HandwritingWindow? _handwritingWindow;
     private VoiceRecognitionService? _voiceService;
     private VoiceWindow? _voiceWindow;
+    private HoverTranslateService? _hoverTranslateService;
     private readonly uint _currentProcessId = (uint)Environment.ProcessId;
     private SnippetPaletteWindow? _snippetPaletteWindow;
     private IntPtr _snippetPaletteHwnd;
@@ -133,6 +134,12 @@ public sealed class ImeCoordinator : IDisposable
             _snippetStore = new JsonSnippetStore(JsonSnippetStore.DefaultFilePath);
             _typingStats = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
             _scriptConverter = new ScriptConverter();
+
+            var hanziLookupService = new HanziLookupService(_dictionary, _scriptConverter);
+            _hoverTranslateService = new HoverTranslateService(
+                _dispatcher,
+                hanziLookupService,
+                () => (_settings.EnableHoverTranslate, _settings.HoverTranslateModifier));
 
             var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
             _inputSession = new InputSession(
@@ -1450,6 +1457,9 @@ public sealed class ImeCoordinator : IDisposable
         _focusMonitor.FocusOrOutsideClickLost -= OnFocusOrOutsideClickLost;
         _focusMonitor.ForegroundWindowChanged -= OnForegroundWindowChanged;
         _focusMonitor.Dispose();
+
+        _hoverTranslateService?.Dispose();
+        _hoverTranslateService = null;
 
         _learningChannel.Writer.TryComplete();
         _snippetUseChannel.Writer.TryComplete();

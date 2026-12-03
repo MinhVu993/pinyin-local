@@ -31,6 +31,8 @@ public sealed class UserSettings
     public List<string> RecentSymbols { get; set; } = new();
     public bool EnableLearning { get; set; } = true;
     public bool EnableTypingStats { get; set; } = true;
+    public bool EnableHoverTranslate { get; set; } = true;
+    public HoverTranslateModifier HoverTranslateModifier { get; set; } = HoverTranslateModifier.Alt;
     public bool ShiftToggleEnabled { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
     public bool ShowPinyinTone { get; set; } = true;
@@ -61,6 +63,8 @@ public sealed class UserSettings
         RecentSymbols = RecentSymbols is null ? new List<string>() : new List<string>(RecentSymbols),
         EnableLearning = EnableLearning,
         EnableTypingStats = EnableTypingStats,
+        EnableHoverTranslate = EnableHoverTranslate,
+        HoverTranslateModifier = HoverTranslateModifier,
         ShiftToggleEnabled = ShiftToggleEnabled,
         StartWithWindows = StartWithWindows,
         ShowPinyinTone = ShowPinyinTone,
@@ -95,6 +99,11 @@ public sealed class UserSettings
         if (!Enum.IsDefined(VoiceModel))
         {
             VoiceModel = VoiceModelSize.Base;
+        }
+
+        if (!Enum.IsDefined(HoverTranslateModifier))
+        {
+            HoverTranslateModifier = HoverTranslateModifier.Alt;
         }
 
         Fuzzy ??= new FuzzyPinyinSettings();

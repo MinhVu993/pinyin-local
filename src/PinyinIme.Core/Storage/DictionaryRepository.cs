@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using PinyinIme.Core.Models;
@@ -20,6 +21,8 @@ public sealed class DictionaryRepository : IDictionaryRepository
 
     private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cacheMap;
     private readonly LinkedList<CacheEntry> _lruList = new();
+    private readonly ConcurrentDictionary<string, IReadOnlyList<DictEntry>> _simplifiedCache = new(StringComparer.Ordinal);
+    private const int SimplifiedCacheMaxEntries = 512;
 
     private volatile bool _disposed;
 
@@ -102,6 +105,56 @@ public sealed class DictionaryRepository : IDictionaryRepository
             PutInCacheNoLock(cacheKey, results);
             return results;
         }
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<DictEntry> QueryBySimplified(string simplified, int limit = 8)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (string.IsNullOrWhiteSpace(simplified) || limit <= 0)
+        {
+            return Array.Empty<DictEntry>();
+        }
+
+        var trimmed = simplified.Trim();
+        var cacheKey = $"{limit}:{trimmed}";
+        if (_simplifiedCache.TryGetValue(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
+        IReadOnlyList<DictEntry> results;
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (_simplifiedCache.TryGetValue(cacheKey, out cached))
+            {
+                return cached;
+            }
+
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                SELECT simplified, pinyin_plain, pinyin_tone, initials, char_len, freq, hanviet, meaning_vi
+                FROM entries
+                WHERE simplified = $simplified
+                ORDER BY freq DESC
+                LIMIT $limit
+                """;
+            cmd.Parameters.AddWithValue("$simplified", trimmed);
+            cmd.Parameters.AddWithValue("$limit", limit);
+
+            results = ReadEntries(cmd, limit);
+        }
+
+        if (_simplifiedCache.Count >= SimplifiedCacheMaxEntries)
+        {
+            _simplifiedCache.Clear();
+        }
+
+        _simplifiedCache[cacheKey] = results;
+        return results;
     }
 
     /// <inheritdoc />

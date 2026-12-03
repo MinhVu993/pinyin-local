@@ -158,6 +158,11 @@ public sealed class SettingsStore
             settings.UiLanguage = UiLanguage.Vietnamese;
         }
 
+        if (!Enum.IsDefined(settings.HoverTranslateModifier))
+        {
+            settings.HoverTranslateModifier = HoverTranslateModifier.Alt;
+        }
+
         if (settings.ManualAnchorX.HasValue && !double.IsFinite(settings.ManualAnchorX.Value))
         {
             settings.ManualAnchorX = null;
