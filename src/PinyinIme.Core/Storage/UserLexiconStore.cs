@@ -76,6 +76,60 @@ public sealed class UserLexiconStore : IUserLexiconStore
     }
 
     /// <inheritdoc />
+    public IReadOnlyList<UserFreqEntry> GetTopLearnedPhrases(int limit = 10)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var clampedLimit = Math.Clamp(limit, 0, 100);
+        if (clampedLimit == 0)
+        {
+            return Array.Empty<UserFreqEntry>();
+        }
+
+        var snapshot = _freqByPinyin;
+        var all = new List<UserFreqEntry>();
+        foreach (var bucket in snapshot.Values)
+        {
+            foreach (var entry in bucket.Values)
+            {
+                if (entry.UseCount > 0)
+                {
+                    all.Add(entry);
+                }
+            }
+        }
+
+        if (all.Count == 0)
+        {
+            return Array.Empty<UserFreqEntry>();
+        }
+
+        all.Sort(static (a, b) =>
+        {
+            var countCmp = b.UseCount.CompareTo(a.UseCount);
+            if (countCmp != 0)
+            {
+                return countCmp;
+            }
+
+            var utcCmp = b.LastUsedUtc.CompareTo(a.LastUsedUtc);
+            if (utcCmp != 0)
+            {
+                return utcCmp;
+            }
+
+            return string.Compare(a.Phrase, b.Phrase, StringComparison.Ordinal);
+        });
+
+        if (all.Count > clampedLimit)
+        {
+            all.RemoveRange(clampedLimit, all.Count - clampedLimit);
+        }
+
+        return all;
+    }
+
+    /// <inheritdoc />
     public void RecordUsage(string phrase, string pinyinPlain, long? utcSeconds = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

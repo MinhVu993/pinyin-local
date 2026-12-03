@@ -223,10 +223,16 @@ public sealed class InputSession
         // Full commit
         var finalText = _pendingCommittedText + candidate.DisplayText;
         var learnedItems = BuildLearnedItems(candidate);
+        var committedFirstCandidate = _currentPage == 0 && indexOnPage == 0;
 
         ClearCompositionState();
         _punctuationMapper.NotifyCommittedText(finalText);
-        return BuildIdleResult(handled: true, commitText: finalText, stateFlagsChanged: false, learnedItems: learnedItems);
+        return BuildIdleResult(
+            handled: true,
+            commitText: finalText,
+            stateFlagsChanged: false,
+            learnedItems: learnedItems,
+            committedFirstCandidate: committedFirstCandidate);
     }
 
     /// <summary>
@@ -680,12 +686,14 @@ public sealed class InputSession
         var pageCandidates = GetCurrentPageCandidates();
         string finalText;
         IReadOnlyList<(string Phrase, string PinyinPlain)>? learnedItems = null;
+        var committedFirstCandidate = false;
 
         if (_selectedIndexOnPage >= 0 && _selectedIndexOnPage < pageCandidates.Count)
         {
             var selected = pageCandidates[_selectedIndexOnPage];
             finalText = _pendingCommittedText + selected.DisplayText + mappedPunct;
             learnedItems = BuildLearnedItems(selected);
+            committedFirstCandidate = _currentPage == 0 && _selectedIndexOnPage == 0;
         }
         else
         {
@@ -694,7 +702,12 @@ public sealed class InputSession
 
         ClearCompositionState();
         _punctuationMapper.NotifyCommittedText(finalText);
-        return BuildIdleResult(handled: true, commitText: finalText, stateFlagsChanged: false, learnedItems: learnedItems);
+        return BuildIdleResult(
+            handled: true,
+            commitText: finalText,
+            stateFlagsChanged: false,
+            learnedItems: learnedItems,
+            committedFirstCandidate: committedFirstCandidate);
     }
 
     private InputResult CommitRawLatin()
@@ -1188,7 +1201,8 @@ public sealed class InputSession
         bool stateFlagsChanged,
         IReadOnlyList<(string Phrase, string PinyinPlain)>? learnedItems = null,
         int cursorLeftSteps = 0,
-        string? usedSnippetId = null)
+        string? usedSnippetId = null,
+        bool committedFirstCandidate = false)
         => new(
             Handled: handled,
             CommitText: commitText,
@@ -1206,7 +1220,8 @@ public sealed class InputSession
             ChinesePunctuation: _settings.ChinesePunctuation,
             LearnedItems: learnedItems,
             CursorLeftSteps: cursorLeftSteps,
-            UsedSnippetId: usedSnippetId);
+            UsedSnippetId: usedSnippetId,
+            CommittedFirstCandidate: committedFirstCandidate);
 
     private InputResult BuildComposingResult(bool handled, bool stateFlagsChanged)
     {

@@ -14,6 +14,8 @@ public interface IUserLexiconStore : IDisposable
 
     IReadOnlyDictionary<string, UserFreqEntry> GetFrequenciesByPinyin(string pinyinPlain);
 
+    IReadOnlyList<UserFreqEntry> GetTopLearnedPhrases(int limit = 10);
+
     void RecordUsage(string phrase, string pinyinPlain, long? utcSeconds = null);
 
     void ClearHistory();

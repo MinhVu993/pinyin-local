@@ -30,6 +30,7 @@ public sealed class UserSettings
     public bool SnippetsInEnglishMode { get; set; } = false;
     public List<string> RecentSymbols { get; set; } = new();
     public bool EnableLearning { get; set; } = true;
+    public bool EnableTypingStats { get; set; } = true;
     public bool ShiftToggleEnabled { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
     public bool ShowPinyinTone { get; set; } = true;
@@ -59,6 +60,7 @@ public sealed class UserSettings
         SnippetsInEnglishMode = SnippetsInEnglishMode,
         RecentSymbols = RecentSymbols is null ? new List<string>() : new List<string>(RecentSymbols),
         EnableLearning = EnableLearning,
+        EnableTypingStats = EnableTypingStats,
         ShiftToggleEnabled = ShiftToggleEnabled,
         StartWithWindows = StartWithWindows,
         ShowPinyinTone = ShowPinyinTone,
