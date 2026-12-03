@@ -31,6 +31,8 @@
                           Click="OnLaunchVoiceClick" Margin="0,0,8,4" Padding="12,6" />
                   <Button x:Name="BtnLaunchPalette" Content="Bảng Snippet (Ctrl+Shift+P)"
                           Click="OnLaunchPaletteClick" Margin="0,0,8,4" Padding="12,6" />
+                  <Button x:Name="BtnLaunchTranslate" Content="Dịch nhanh (Ctrl+Shift+T)"
+                          Click="OnLaunchTranslateClick" Margin="0,0,8,4" Padding="12,6" />
                 </WrapPanel>
               </StackPanel>
             </Border>
@@ -238,7 +240,137 @@
         </Grid>
       </TabItem>
 
-      <!-- Tab 5: Typing Sandbox & Shortcuts -->
+      <!-- Tab 5: Typing Analytics -->
+      <TabItem x:Name="TabStats" Header="Thống kê">
+        <ScrollViewer Padding="12">
+          <StackPanel Spacing="12">
+            <!-- Header Controls -->
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <CheckBox x:Name="ChkEnableTypingStats" Grid.Column="0"
+                        Content="Ghi nhận thống kê gõ (lưu cục bộ trên máy)"
+                        VerticalAlignment="Center" />
+              <Button x:Name="BtnStatsRefresh" Grid.Column="1" Content="Làm mới"
+                      Click="OnStatsRefreshClick" Margin="0,0,6,0" Padding="12,5" />
+              <Button x:Name="BtnStatsReset" Grid.Column="2" Content="Đặt lại"
+                      Click="OnStatsResetClick" Padding="12,5" />
+            </Grid>
+
+            <!-- 4 KPI Cards -->
+            <UniformGrid Columns="4" Rows="1">
+              <Border Background="{DynamicResource ImeSurfaceBrush}"
+                      BorderBrush="{DynamicResource ImeBorderBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="LblKpiToday" Text="Chữ Hán hôm nay" FontSize="11"
+                             Foreground="{DynamicResource ImeMutedBrush}" />
+                  <TextBlock x:Name="TxtKpiTodayHanzi" Text="0" FontSize="22" FontWeight="Bold"
+                             Foreground="{DynamicResource ImeAccentBrush}" />
+                  <TextBlock x:Name="TxtKpiTodaySub" Text="7 ngày: 0 · Tổng: 0" FontSize="11"
+                             Foreground="{DynamicResource ImeSubTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <Border Background="{DynamicResource ImeSurfaceBrush}"
+                      BorderBrush="{DynamicResource ImeBorderBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="LblKpiCpm" Text="Tốc độ trung bình" FontSize="11"
+                             Foreground="{DynamicResource ImeMutedBrush}" />
+                  <TextBlock x:Name="TxtKpiAvgCpm" Text="0 CPM" FontSize="22" FontWeight="Bold"
+                             Foreground="{DynamicResource ImeAccentBrush}" />
+                  <TextBlock x:Name="TxtKpiCpmSub" Text="Chữ Hán / phút" FontSize="11"
+                             Foreground="{DynamicResource ImeSubTextBrush}" />
+                </StackPanel>
+              </Border>
+
+              <Border Background="{DynamicResource ImeSurfaceBrush}"
+                      BorderBrush="{DynamicResource ImeBorderBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="LblKpiStreak" Text="Chuỗi ngày gõ" FontSize="11"
+                             Foreground="{DynamicResource ImeMutedBrush}" />
+                  <TextBlock x:Name="TxtKpiStreak" Text="0 ngày" FontSize="22" FontWeight="Bold"
+                             Foreground="{DynamicResource ImeAccentBrush}" />
+                  <TextBlock x:Name="TxtKpiBestStreak" Text="Kỷ lục: 0 ngày" FontSize="11"
+                             Foreground="{DynamicResource ImeSubTextBrush}" />
+                </StackPanel>
+              </Border>
+
+              <Border Background="{DynamicResource ImeSurfaceBrush}"
+                      BorderBrush="{DynamicResource ImeBorderBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="LblKpiFirstHit" Text="Tỷ lệ chọn ứng viên #1" FontSize="11"
+                             Foreground="{DynamicResource ImeMutedBrush}" />
+                  <TextBlock x:Name="TxtKpiFirstHit" Text="0.0%" FontSize="22" FontWeight="Bold"
+                             Foreground="{DynamicResource ImeAccentBrush}" />
+                  <TextBlock x:Name="TxtKpiCommitsSub" Text="0 lần chọn" FontSize="11"
+                             Foreground="{DynamicResource ImeSubTextBrush}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <!-- Bar Chart Card -->
+            <Border Background="{DynamicResource ImeSurfaceBrush}"
+                    BorderBrush="{DynamicResource ImeBorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock x:Name="LblChartTitle" Grid.Column="0" Text="Biểu đồ chữ Hán theo ngày"
+                             FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <Button x:Name="BtnRange7Days" Grid.Column="1" Content="7 ngày"
+                          Click="OnChartRange7DaysClick" Margin="0,0,6,0" Padding="10,4" FontSize="12" />
+                  <Button x:Name="BtnRange30Days" Grid.Column="2" Content="30 ngày"
+                          Click="OnChartRange30DaysClick" Padding="10,4" FontSize="12" />
+                </Grid>
+
+                <Grid x:Name="StatsChartGrid" Height="150" VerticalAlignment="Bottom" />
+              </StackPanel>
+            </Border>
+
+            <!-- Bottom Row: Productivity Tools + Top 10 Phrases -->
+            <Grid ColumnDefinitions="*,*">
+              <Border Grid.Column="0" Margin="0,0,6,0"
+                      Background="{DynamicResource ImeSurfaceBrush}"
+                      BorderBrush="{DynamicResource ImeBorderBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel Spacing="8">
+                  <TextBlock x:Name="LblProductivityTitle" Text="Công cụ năng suất" FontWeight="SemiBold" />
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock x:Name="LblProdSnippets" Grid.Row="0" Grid.Column="0" Text="Snippets đã dùng"
+                               Foreground="{DynamicResource ImeSubTextBrush}" Margin="0,2" />
+                    <TextBlock x:Name="TxtProdSnippets" Grid.Row="0" Grid.Column="1" Text="0 (tiết kiệm 0 ký tự)"
+                               FontWeight="SemiBold" Margin="0,2" />
+
+                    <TextBlock x:Name="LblProdHandwriting" Grid.Row="1" Grid.Column="0" Text="Viết tay chữ Hán"
+                               Foreground="{DynamicResource ImeSubTextBrush}" Margin="0,2" />
+                    <TextBlock x:Name="TxtProdHandwriting" Grid.Row="1" Grid.Column="1" Text="0 chữ"
+                               FontWeight="SemiBold" Margin="0,2" />
+
+                    <TextBlock x:Name="LblProdVoice" Grid.Row="2" Grid.Column="0" Text="Nhập giọng nói (Whisper)"
+                               Foreground="{DynamicResource ImeSubTextBrush}" Margin="0,2" />
+                    <TextBlock x:Name="TxtProdVoice" Grid.Row="2" Grid.Column="1" Text="0 chữ"
+                               FontWeight="SemiBold" Margin="0,2" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="1" Margin="6,0,0,0"
+                      Background="{DynamicResource ImeSurfaceBrush}"
+                      BorderBrush="{DynamicResource ImeBorderBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel Spacing="6">
+                  <TextBlock x:Name="LblTopPhrasesTitle" Text="Top 10 cụm từ dùng nhiều nhất" FontWeight="SemiBold" />
+                  <ListBox x:Name="LstTopPhrases" MaxHeight="140"
+                           Background="Transparent" BorderThickness="0" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Tab 6: Typing Sandbox & Shortcuts -->
       <TabItem x:Name="TabSandbox" Header="Gõ thử &amp; Phím tắt">
         <Grid RowDefinitions="Auto,*,Auto" Margin="12">
           <TextBlock x:Name="LblSandboxIntro" Grid.Row="0"
@@ -255,7 +387,7 @@
                   BorderThickness="1" CornerRadius="8" Padding="12">
             <StackPanel Spacing="6">
               <TextBlock x:Name="LblShortcutsTitle" Text="Bảng phím tắt nhanh" FontWeight="SemiBold" />
-              <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+              <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Super + Space" FontWeight="SemiBold" Foreground="{DynamicResource ImeAccentBrush}" />
                 <TextBlock x:Name="TxtShortcutIBus" Grid.Row="0" Grid.Column="1" Text="Chuyển đổi bộ gõ IBus sang Pinyin VG" />
 
@@ -271,8 +403,11 @@
                 <TextBlock Grid.Row="4" Grid.Column="0" Text="Ctrl + Shift + P" FontWeight="SemiBold" Foreground="{DynamicResource ImeAccentBrush}" />
                 <TextBlock x:Name="TxtShortcutPalette" Grid.Row="4" Grid.Column="1" Text="Mở bảng Snippet nhanh (Command Palette)" />
 
-                <TextBlock Grid.Row="5" Grid.Column="0" Text="/trigger" FontWeight="SemiBold" Foreground="{DynamicResource ImeAccentBrush}" />
-                <TextBlock x:Name="TxtShortcutTrigger" Grid.Row="5" Grid.Column="1" Text="Gõ trực tiếp /trigger + Space để mở rộng Snippet" />
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Ctrl + Shift + T" FontWeight="SemiBold" Foreground="{DynamicResource ImeAccentBrush}" />
+                <TextBlock x:Name="TxtShortcutTranslate" Grid.Row="5" Grid.Column="1" Text="Dịch nhanh cả câu (bôi đen hoặc nhập)" />
+
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="/trigger" FontWeight="SemiBold" Foreground="{DynamicResource ImeAccentBrush}" />
+                <TextBlock x:Name="TxtShortcutTrigger" Grid.Row="6" Grid.Column="1" Text="Gõ trực tiếp /trigger + Space để mở rộng Snippet" />
               </Grid>
             </StackPanel>
           </Border>

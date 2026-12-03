@@ -35,6 +35,10 @@ public partial class App : Application
             {
                 desktop.MainWindow = new SnippetPaletteWindow();
             }
+            else if (args.Any(static a => string.Equals(a, "--translate", StringComparison.OrdinalIgnoreCase)))
+            {
+                desktop.MainWindow = new TranslatePopupWindow();
+            }
             else
             {
                 desktop.MainWindow = new SettingsWindow();

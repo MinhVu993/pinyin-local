@@ -1,0 +1,101 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PinyinIme.Linux.Views.TranslatePopupWindow"
+        Title="Pinyin VG — Dịch nhanh"
+        Width="480"
+        MinHeight="300"
+        MaxHeight="600"
+        SizeToContent="Height"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ImeWindowBgBrush}"
+        Foreground="{DynamicResource ImeTextBrush}">
+
+  <Border Padding="14">
+    <StackPanel Spacing="10">
+      <!-- Header -->
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock x:Name="TxtHeader" Grid.Column="0"
+                   Text="Dịch nhanh cả câu (Ctrl+Shift+T)"
+                   FontSize="15" FontWeight="SemiBold"
+                   VerticalAlignment="Center" />
+        <ComboBox x:Name="CmbTargetLang" Grid.Column="1" Width="110" Margin="0,0,6,0"
+                  SelectedIndex="0" SelectionChanged="OnTargetLangChanged">
+          <ComboBoxItem Content="Tiếng Việt" Tag="vi" />
+          <ComboBoxItem Content="English" Tag="en" />
+        </ComboBox>
+        <Button x:Name="BtnTranslate" Grid.Column="2" Content="Dịch"
+                Click="OnTranslateClick" Padding="12,5" />
+      </Grid>
+
+      <!-- Editable Input Box -->
+      <TextBox x:Name="TxtInput"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               MinHeight="64"
+               MaxHeight="130"
+               FontSize="15"
+               Watermark="Dán hoặc nhập câu tiếng Trung cần dịch..."
+               TextChanged="OnInputTextChanged" />
+
+      <!-- Full-Sentence Pinyin -->
+      <Border x:Name="PinyinCard"
+              Background="{DynamicResource ImeSurfaceBrush}"
+              BorderBrush="{DynamicResource ImeBorderBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="10"
+              IsVisible="False">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="LblPinyin" Text="Pinyin:" FontSize="11"
+                     Foreground="{DynamicResource ImeMutedBrush}" />
+          <TextBlock x:Name="TxtPinyin" FontSize="14" FontWeight="SemiBold"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource ImeAccentBrush}" />
+          <TextBlock x:Name="TxtHanViet" FontSize="12" TextWrapping="Wrap"
+                     Foreground="{DynamicResource ImeSubTextBrush}"
+                     IsVisible="False" />
+        </StackPanel>
+      </Border>
+
+      <!-- Full-Sentence Translation -->
+      <Border x:Name="TranslationCard"
+              Background="{DynamicResource ImeSurfaceBrush}"
+              BorderBrush="{DynamicResource ImeBorderBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="10">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="LblTranslation" Text="Bản dịch:" FontSize="11"
+                     Foreground="{DynamicResource ImeMutedBrush}" />
+          <TextBlock x:Name="TxtTranslation" FontSize="14" TextWrapping="Wrap"
+                     Foreground="{DynamicResource ImeTextBrush}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Offline Breakdown (compact) -->
+      <Border x:Name="BreakdownCard"
+              Background="{DynamicResource ImeSurfaceBrush}"
+              BorderBrush="{DynamicResource ImeBorderBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="10"
+              IsVisible="False">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="LblBreakdown" Text="Phân tích từ (Offline):" FontSize="11"
+                     Foreground="{DynamicResource ImeMutedBrush}" />
+          <ScrollViewer MaxHeight="110">
+            <TextBlock x:Name="TxtBreakdown" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource ImeSubTextBrush}" />
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+
+      <!-- Footer -->
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock x:Name="TxtStatus" Grid.Column="0" FontSize="11"
+                   VerticalAlignment="Center"
+                   Foreground="{DynamicResource ImeMutedBrush}"
+                   TextWrapping="Wrap" />
+        <Button x:Name="BtnCopy" Grid.Column="1" Content="Sao chép bản dịch"
+                Click="OnCopyTranslationClick" Margin="0,0,6,0" Padding="10,5" />
+        <Button x:Name="BtnClose" Grid.Column="2" Content="Đóng (Esc)"
+                Click="OnCloseClick" Padding="10,5" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</Window>

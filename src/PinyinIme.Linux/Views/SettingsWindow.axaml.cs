@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
     private long? _editingCustomWordId;
     private IReadOnlyList<SnippetEntry> _snippets = Array.Empty<SnippetEntry>();
     private string? _editingSnippetId;
+    private int _statsChartDays = 7;
     private bool _isInitializing = true;
 
     public SettingsWindow()
@@ -49,6 +50,7 @@ public partial class SettingsWindow : Window
         RefreshCustomWords();
         RefreshCategoriesAndSnippets();
         UpdateSnippetPreview();
+        RefreshTypingStats();
 
         _isInitializing = false;
     }
@@ -108,6 +110,7 @@ public partial class SettingsWindow : Window
         ChkShowPinyinTone.IsChecked = _settings.ShowPinyinTone;
         ChkShowHanViet.IsChecked = _settings.ShowHanViet;
         ChkShowMeaningVi.IsChecked = _settings.ShowVietnameseMeaning;
+        ChkEnableTypingStats.IsChecked = _settings.EnableTypingStats;
     }
 
     private void ReadControlsToSettings()
@@ -163,6 +166,7 @@ public partial class SettingsWindow : Window
         _settings.ShowPinyinTone = ChkShowPinyinTone.IsChecked == true;
         _settings.ShowHanViet = ChkShowHanViet.IsChecked == true;
         _settings.ShowVietnameseMeaning = ChkShowMeaningVi.IsChecked == true;
+        _settings.EnableTypingStats = ChkEnableTypingStats.IsChecked == true;
         _settings.Clamp();
     }
 
@@ -186,6 +190,12 @@ public partial class SettingsWindow : Window
         win.Show();
     }
 
+    private void OnLaunchTranslateClick(object? sender, RoutedEventArgs e)
+    {
+        var win = new TranslatePopupWindow();
+        win.Show();
+    }
+
     private void OnUiLanguageChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing)
@@ -201,6 +211,7 @@ public partial class SettingsWindow : Window
         };
         ApplyLocalization(_settings.UiLanguage);
         RefreshCategoriesAndSnippets();
+        RefreshTypingStats();
     }
 
     private void OnFuzzyEnabledChanged(object? sender, RoutedEventArgs e)
@@ -760,6 +771,199 @@ public partial class SettingsWindow : Window
         StatusText.Text = "Exported snippets CSV.";
     }
 
+    // --- Tab 5: Typing Analytics ---
+
+    private void OnStatsRefreshClick(object? sender, RoutedEventArgs e)
+    {
+        RefreshTypingStats();
+        StatusText.Text = _settings.UiLanguage switch
+        {
+            UiLanguage.English => "Typing statistics refreshed.",
+            UiLanguage.Chinese => "输入统计已刷新。",
+            _ => "Đã làm mới thống kê gõ."
+        };
+    }
+
+    private void OnStatsResetClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            using var statsStore = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
+            statsStore.ResetAll();
+            RefreshTypingStats();
+            StatusText.Text = _settings.UiLanguage switch
+            {
+                UiLanguage.English => "Typing statistics reset.",
+                UiLanguage.Chinese => "输入统计已重置。",
+                _ => "Đã đặt lại toàn bộ thống kê gõ."
+            };
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    private void OnChartRange7DaysClick(object? sender, RoutedEventArgs e)
+    {
+        _statsChartDays = 7;
+        RefreshTypingStats();
+    }
+
+    private void OnChartRange30DaysClick(object? sender, RoutedEventArgs e)
+    {
+        _statsChartDays = 30;
+        RefreshTypingStats();
+    }
+
+    private void RefreshTypingStats()
+    {
+        TypingStatsSummary summary;
+        try
+        {
+            using var statsStore = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
+            summary = statsStore.GetSummary(_statsChartDays);
+        }
+        catch
+        {
+            return;
+        }
+
+        var lang = _settings.UiLanguage;
+        TxtKpiTodayHanzi.Text = summary.TodayHanzi.ToString("N0");
+        TxtKpiTodaySub.Text = lang switch
+        {
+            UiLanguage.English => $"7d: {summary.Last7DaysHanzi:N0} · Total: {summary.TotalHanzi:N0}",
+            UiLanguage.Chinese => $"7天：{summary.Last7DaysHanzi:N0} · 累计：{summary.TotalHanzi:N0}",
+            _ => $"7 ngày: {summary.Last7DaysHanzi:N0} · Tổng: {summary.TotalHanzi:N0}"
+        };
+
+        TxtKpiAvgCpm.Text = $"{summary.AverageCpm} CPM";
+
+        TxtKpiStreak.Text = lang switch
+        {
+            UiLanguage.English => $"{summary.CurrentStreakDays} d",
+            UiLanguage.Chinese => $"{summary.CurrentStreakDays} 天",
+            _ => $"{summary.CurrentStreakDays} ngày"
+        };
+        TxtKpiBestStreak.Text = lang switch
+        {
+            UiLanguage.English => $"Best: {summary.BestStreakDays} d",
+            UiLanguage.Chinese => $"最高：{summary.BestStreakDays} 天",
+            _ => $"Kỷ lục: {summary.BestStreakDays} ngày"
+        };
+
+        TxtKpiFirstHit.Text = $"{summary.FirstCandidateRatePercent:0.0}%";
+        TxtKpiCommitsSub.Text = lang switch
+        {
+            UiLanguage.English => $"{summary.TotalCommits:N0} commits",
+            UiLanguage.Chinese => $"共 {summary.TotalCommits:N0} 次上屏",
+            _ => $"{summary.TotalCommits:N0} lần chọn"
+        };
+
+        TxtProdSnippets.Text = lang switch
+        {
+            UiLanguage.English => $"{summary.TotalSnippets:N0} ({summary.TotalSnippetCharsSaved:N0} chars saved)",
+            UiLanguage.Chinese => $"{summary.TotalSnippets:N0} 次（节省 {summary.TotalSnippetCharsSaved:N0} 字符）",
+            _ => $"{summary.TotalSnippets:N0} (tiết kiệm {summary.TotalSnippetCharsSaved:N0} ký tự)"
+        };
+        TxtProdHandwriting.Text = lang switch
+        {
+            UiLanguage.English => $"{summary.TotalHandwriting:N0} chars",
+            UiLanguage.Chinese => $"{summary.TotalHandwriting:N0} 字",
+            _ => $"{summary.TotalHandwriting:N0} chữ"
+        };
+        TxtProdVoice.Text = lang switch
+        {
+            UiLanguage.English => $"{summary.TotalVoice:N0} chars",
+            UiLanguage.Chinese => $"{summary.TotalVoice:N0} 字",
+            _ => $"{summary.TotalVoice:N0} chữ"
+        };
+
+        RenderStatsChart(summary.DailySeries);
+
+        var topPhrases = _userLexicon.GetTopLearnedPhrases(10);
+        if (topPhrases.Count == 0)
+        {
+            LstTopPhrases.ItemsSource = new[]
+            {
+                lang switch
+                {
+                    UiLanguage.English => "(No learned phrases yet)",
+                    UiLanguage.Chinese => "（暂无高频词记录）",
+                    _ => "(Chưa có dữ liệu từ hay dùng)"
+                }
+            };
+        }
+        else
+        {
+            LstTopPhrases.ItemsSource = topPhrases
+                .Select((item, idx) => $"{idx + 1}. {item.Phrase}  ({item.PinyinPlain})  ·  ×{item.UseCount}")
+                .ToList();
+        }
+    }
+
+    private void RenderStatsChart(IReadOnlyList<DailyTypingStat> series)
+    {
+        StatsChartGrid.Children.Clear();
+        StatsChartGrid.ColumnDefinitions.Clear();
+
+        if (series.Count == 0)
+        {
+            return;
+        }
+
+        var maxCount = Math.Max(1, series.Max(static d => d.HanziCount));
+        var accentBrush = this.FindResource("ImeAccentBrush") as IBrush ?? Brushes.DodgerBlue;
+        var mutedBrush = this.FindResource("ImeMutedBrush") as IBrush ?? Brushes.Gray;
+        var showAllLabels = series.Count <= 10;
+
+        for (var i = 0; i < series.Count; i++)
+        {
+            StatsChartGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+            var day = series[i];
+            var barHeight = day.HanziCount <= 0
+                ? 4.0
+                : Math.Max(8.0, (day.HanziCount / (double)maxCount) * 116.0);
+
+            var colStack = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Bottom,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(series.Count > 14 ? 1 : 4, 0)
+            };
+
+            var bar = new Border
+            {
+                Height = barHeight,
+                CornerRadius = new CornerRadius(4, 4, 0, 0),
+                Background = day.HanziCount > 0 ? accentBrush : mutedBrush,
+                Opacity = day.HanziCount > 0 ? 0.9 : 0.25,
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+
+            ToolTip.SetTip(bar, $"{day.Date}: {day.HanziCount:N0} Hanzi · {day.CommitCount:N0} commits");
+            colStack.Children.Add(bar);
+
+            var shortDate = day.Date.Length >= 10 ? day.Date[5..] : day.Date;
+            var labelText = showAllLabels || i == 0 || i == series.Count - 1 || i % 5 == 0
+                ? shortDate
+                : string.Empty;
+
+            colStack.Children.Add(new TextBlock
+            {
+                Text = labelText,
+                FontSize = 10,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = mutedBrush,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+
+            Grid.SetColumn(colStack, i);
+            StatsChartGrid.Children.Add(colStack);
+        }
+    }
+
     private static string GetAllCategoryLabel(UiLanguage lang) => lang switch
     {
         UiLanguage.English => "All",
@@ -777,11 +981,13 @@ public partial class SettingsWindow : Window
                 TabAppearance.Header = "Appearance";
                 TabCustomDict.Header = "Custom Dictionary";
                 TabSnippets.Header = "Snippets";
+                TabStats.Header = "Statistics";
                 TabSandbox.Header = "Typing Sandbox & Shortcuts";
                 LblQuickTools.Text = "Quick Tools (also available via IBus hotkeys)";
                 BtnLaunchHandwriting.Content = "Handwriting (Ctrl+Shift+H)";
                 BtnLaunchVoice.Content = "Voice-to-Text (Ctrl+Shift+V)";
                 BtnLaunchPalette.Content = "Snippet Palette (Ctrl+Shift+P)";
+                BtnLaunchTranslate.Content = "Quick Translate (Ctrl+Shift+T)";
                 LblUiLanguage.Text = "UI Language";
                 LblScriptMode.Text = "Chinese Script";
                 OptSimplified.Content = "Simplified (简体)";
@@ -828,7 +1034,24 @@ public partial class SettingsWindow : Window
                 TxtShortcutHandwriting.Text = "Open Chinese Handwriting Pad";
                 TxtShortcutVoice.Text = "Open Offline Whisper Voice-to-Text";
                 TxtShortcutPalette.Text = "Open Quick Snippet Command Palette";
+                TxtShortcutTranslate.Text = "Quick full-sentence translate (selection or input)";
                 TxtShortcutTrigger.Text = "Expand snippet inline with /trigger + Space";
+                ChkEnableTypingStats.Content = "Record local typing statistics (stored on device)";
+                BtnStatsRefresh.Content = "Refresh";
+                BtnStatsReset.Content = "Reset";
+                LblKpiToday.Text = "Today's Hanzi";
+                LblKpiCpm.Text = "Average Speed";
+                TxtKpiCpmSub.Text = "Hanzi / minute";
+                LblKpiStreak.Text = "Active Streak";
+                LblKpiFirstHit.Text = "1st Candidate Hit";
+                LblChartTitle.Text = "Daily Hanzi Chart";
+                BtnRange7Days.Content = "7 Days";
+                BtnRange30Days.Content = "30 Days";
+                LblProductivityTitle.Text = "Productivity Tools";
+                LblProdSnippets.Text = "Snippets Used";
+                LblProdHandwriting.Text = "Handwriting Hanzi";
+                LblProdVoice.Text = "Voice Input (Whisper)";
+                LblTopPhrasesTitle.Text = "Top 10 Most Used Phrases";
                 SaveButton.Content = "Save Settings";
                 CloseButton.Content = "Close";
                 break;
@@ -839,11 +1062,13 @@ public partial class SettingsWindow : Window
                 TabAppearance.Header = "外观";
                 TabCustomDict.Header = "自定义词库";
                 TabSnippets.Header = "快捷短语";
+                TabStats.Header = "输入统计";
                 TabSandbox.Header = "打字测试与快捷键";
                 LblQuickTools.Text = "快捷工具（也可在 IBus 中通过快捷键呼出）";
                 BtnLaunchHandwriting.Content = "手写输入 (Ctrl+Shift+H)";
                 BtnLaunchVoice.Content = "离线语音 (Ctrl+Shift+V)";
                 BtnLaunchPalette.Content = "短语面板 (Ctrl+Shift+P)";
+                BtnLaunchTranslate.Content = "快捷翻译 (Ctrl+Shift+T)";
                 LblUiLanguage.Text = "界面语言";
                 LblScriptMode.Text = "简繁模式";
                 OptSimplified.Content = "简体中文 (简体)";
@@ -890,7 +1115,24 @@ public partial class SettingsWindow : Window
                 TxtShortcutHandwriting.Text = "打开汉字手写板";
                 TxtShortcutVoice.Text = "打开离线 Whisper 语音输入";
                 TxtShortcutPalette.Text = "打开快捷短语搜索面板";
+                TxtShortcutTranslate.Text = "快捷整句翻译（划词或手动输入）";
                 TxtShortcutTrigger.Text = "输入 /trigger + 空格展开快捷短语";
+                ChkEnableTypingStats.Content = "记录本地输入统计（仅保存在本机）";
+                BtnStatsRefresh.Content = "刷新";
+                BtnStatsReset.Content = "重置";
+                LblKpiToday.Text = "今日汉字";
+                LblKpiCpm.Text = "平均速度";
+                TxtKpiCpmSub.Text = "汉字 / 分钟";
+                LblKpiStreak.Text = "连续打卡";
+                LblKpiFirstHit.Text = "首选命中率";
+                LblChartTitle.Text = "每日汉字趋势";
+                BtnRange7Days.Content = "7 天";
+                BtnRange30Days.Content = "30 天";
+                LblProductivityTitle.Text = "效率工具";
+                LblProdSnippets.Text = "快捷短语";
+                LblProdHandwriting.Text = "手写输入";
+                LblProdVoice.Text = "语音输入 (Whisper)";
+                LblTopPhrasesTitle.Text = "最常用词 Top 10";
                 SaveButton.Content = "保存设置";
                 CloseButton.Content = "关闭";
                 break;
@@ -901,11 +1143,13 @@ public partial class SettingsWindow : Window
                 TabAppearance.Header = "Giao diện";
                 TabCustomDict.Header = "Từ điển cá nhân";
                 TabSnippets.Header = "Snippets";
+                TabStats.Header = "Thống kê";
                 TabSandbox.Header = "Gõ thử & Phím tắt";
                 LblQuickTools.Text = "Công cụ nhanh (cũng có thể gọi bằng phím tắt trong IBus)";
                 BtnLaunchHandwriting.Content = "Viết tay (Ctrl+Shift+H)";
                 BtnLaunchVoice.Content = "Giọng nói (Ctrl+Shift+V)";
                 BtnLaunchPalette.Content = "Bảng Snippet (Ctrl+Shift+P)";
+                BtnLaunchTranslate.Content = "Dịch nhanh (Ctrl+Shift+T)";
                 LblUiLanguage.Text = "Ngôn ngữ giao diện";
                 LblScriptMode.Text = "Kiểu chữ Hán";
                 OptSimplified.Content = "Giản thể (简体)";
@@ -952,7 +1196,24 @@ public partial class SettingsWindow : Window
                 TxtShortcutHandwriting.Text = "Mở bảng viết tay chữ Hán";
                 TxtShortcutVoice.Text = "Mở nhận dạng giọng nói Whisper Offline";
                 TxtShortcutPalette.Text = "Mở bảng Snippet nhanh (Command Palette)";
+                TxtShortcutTranslate.Text = "Dịch nhanh cả câu (bôi đen hoặc nhập)";
                 TxtShortcutTrigger.Text = "Gõ trực tiếp /trigger + Space để mở rộng Snippet";
+                ChkEnableTypingStats.Content = "Ghi nhận thống kê gõ (lưu cục bộ trên máy)";
+                BtnStatsRefresh.Content = "Làm mới";
+                BtnStatsReset.Content = "Đặt lại";
+                LblKpiToday.Text = "Chữ Hán hôm nay";
+                LblKpiCpm.Text = "Tốc độ trung bình";
+                TxtKpiCpmSub.Text = "Chữ Hán / phút";
+                LblKpiStreak.Text = "Chuỗi ngày gõ";
+                LblKpiFirstHit.Text = "Tỷ lệ chọn ứng viên #1";
+                LblChartTitle.Text = "Biểu đồ chữ Hán theo ngày";
+                BtnRange7Days.Content = "7 ngày";
+                BtnRange30Days.Content = "30 ngày";
+                LblProductivityTitle.Text = "Công cụ năng suất";
+                LblProdSnippets.Text = "Snippets đã dùng";
+                LblProdHandwriting.Text = "Viết tay chữ Hán";
+                LblProdVoice.Text = "Nhập giọng nói (Whisper)";
+                LblTopPhrasesTitle.Text = "Top 10 cụm từ dùng nhiều nhất";
                 SaveButton.Content = "Lưu cài đặt";
                 CloseButton.Content = "Đóng";
                 break;

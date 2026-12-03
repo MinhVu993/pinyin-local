@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Services;
+using PinyinIme.Core.Storage;
 using PinyinIme.Core.Text;
 using PinyinIme.Linux.Services;
 
@@ -229,6 +230,26 @@ public partial class VoiceWindow : Window
 
     private async Task CommitTextAsync(string text)
     {
+        if (_settings.EnableTypingStats)
+        {
+            var hanziCount = JsonTypingStatsStore.CountHanziChars(text);
+            if (hanziCount > 0)
+            {
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        using var stats = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
+                        stats.RecordVoiceCommit(hanziCount);
+                    }
+                    catch
+                    {
+                        // Best-effort analytics persistence.
+                    }
+                });
+            }
+        }
+
         var sent = await LinuxCommitBridge.TrySendCommitAsync(text, 0);
         if (sent)
         {

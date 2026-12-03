@@ -203,6 +203,24 @@ public partial class SnippetPaletteWindow : Window
 
         _snippetStore.RecordUse(item.Id);
 
+        if (_settings.EnableTypingStats)
+        {
+            var expandedLen = expanded.Text.Length;
+            var triggerLen = item.Trigger.Length + 1;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    using var stats = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
+                    stats.RecordSnippetCommit(expandedLen, triggerLen);
+                }
+                catch
+                {
+                    // Best-effort analytics persistence.
+                }
+            });
+        }
+
         var sent = await LinuxCommitBridge.TrySendCommitAsync(expanded.Text, expanded.CursorLeftSteps);
         if (sent)
         {

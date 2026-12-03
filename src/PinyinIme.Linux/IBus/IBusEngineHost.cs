@@ -24,6 +24,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
     private Connection? _connection;
     private DictionaryRepository? _dictionary;
     private UserLexiconStore? _userLexicon;
+    private JsonTypingStatsStore? _typingStats;
     private LinuxCommitBridgeServer? _commitBridgeServer;
 
     public static async Task<int> RunAsync(CancellationToken cancellationToken = default)
@@ -72,6 +73,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
         _dictionary = new DictionaryRepository(dictPath);
         _userLexicon = new UserLexiconStore(Path.Combine(dataDir, "user_lexicon.db"));
         var snippetStore = new JsonSnippetStore(JsonSnippetStore.DefaultFilePath);
+        _typingStats = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
         var scriptConverter = new ScriptConverter();
 
         var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, scriptConverter);
@@ -89,7 +91,8 @@ public sealed class IBusEngineHost : IAsyncDisposable
             settingsStore,
             settingsPath,
             _userLexicon,
-            snippetStore);
+            snippetStore,
+            _typingStats);
 
         var factory = new PinyinIBusFactory(FactoryPath, EnginePath);
 
@@ -233,6 +236,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
         }
 
         _connection?.Dispose();
+        _typingStats?.Dispose();
         _userLexicon?.Dispose();
         _dictionary?.Dispose();
     }
@@ -264,6 +268,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
         private readonly string _settingsFilePath;
         private readonly IUserLexiconStore _userLexicon;
         private readonly ISnippetStore _snippetStore;
+        private readonly ITypingStatsStore _typingStats;
 
         private DateTime _lastSettingsWriteUtc;
         private Action<object>? _onCommitText;
@@ -281,7 +286,8 @@ public sealed class IBusEngineHost : IAsyncDisposable
             SettingsStore settingsStore,
             string settingsFilePath,
             IUserLexiconStore userLexicon,
-            ISnippetStore snippetStore)
+            ISnippetStore snippetStore,
+            ITypingStatsStore typingStats)
         {
             ObjectPath = objectPath;
             _session = session;
@@ -289,6 +295,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
             _settingsFilePath = settingsFilePath;
             _userLexicon = userLexicon;
             _snippetStore = snippetStore;
+            _typingStats = typingStats;
             _lastSettingsWriteUtc = File.Exists(settingsFilePath)
                 ? File.GetLastWriteTimeUtc(settingsFilePath)
                 : DateTime.MinValue;
@@ -298,7 +305,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
         {
             var keyEvent = KeySymMapper.Map(keyval, keycode, state);
 
-            // Global tool hotkeys: Ctrl+Shift+H (Handwriting), Ctrl+Shift+V (Voice), Ctrl+Shift+P (Snippet Palette)
+            // Global tool hotkeys: Ctrl+Shift+H (Handwriting), Ctrl+Shift+V (Voice), Ctrl+Shift+P (Snippet Palette), Ctrl+Shift+T (Translate)
             if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed)
             {
                 var toolArg = keyEvent.Key switch
@@ -306,6 +313,7 @@ public sealed class IBusEngineHost : IAsyncDisposable
                     ImeKey.H => "--handwriting",
                     ImeKey.V => "--voice",
                     ImeKey.P => "--palette",
+                    ImeKey.T => "--translate",
                     _ => null
                 };
 
@@ -577,12 +585,16 @@ public sealed class IBusEngineHost : IAsyncDisposable
                 _onHideLookupTable?.Invoke();
             }
 
+            var hasStatsToRecord = settings.EnableTypingStats && !string.IsNullOrEmpty(result.CommitText);
             if ((result.LearnedItems is { Count: > 0 } && settings.EnableLearning) ||
-                !string.IsNullOrEmpty(result.UsedSnippetId))
+                !string.IsNullOrEmpty(result.UsedSnippetId) ||
+                hasStatsToRecord)
             {
                 var learned = result.LearnedItems;
                 var enableLearning = settings.EnableLearning;
                 var snippetId = result.UsedSnippetId;
+                var commitText = result.CommitText;
+                var isFirstCandidate = result.CommittedFirstCandidate;
 
                 _ = Task.Run(() =>
                 {
@@ -599,6 +611,23 @@ public sealed class IBusEngineHost : IAsyncDisposable
                         if (!string.IsNullOrEmpty(snippetId))
                         {
                             _snippetStore.RecordUse(snippetId);
+                        }
+
+                        if (hasStatsToRecord && !string.IsNullOrEmpty(commitText))
+                        {
+                            if (!string.IsNullOrEmpty(snippetId))
+                            {
+                                _typingStats.RecordSnippetCommit(commitText.Length, triggerChars: 3);
+                            }
+                            else
+                            {
+                                var hanziCount = JsonTypingStatsStore.CountHanziChars(commitText);
+                                if (hanziCount > 0)
+                                {
+                                    var keystrokes = Math.Max(hanziCount, commitText.Length);
+                                    _typingStats.RecordPinyinCommit(hanziCount, keystrokes, isFirstCandidate);
+                                }
+                            }
                         }
                     }
                     catch
