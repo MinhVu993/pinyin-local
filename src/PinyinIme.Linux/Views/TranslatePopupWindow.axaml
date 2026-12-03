@@ -19,9 +19,12 @@
                    Text="Dịch nhanh cả câu (Ctrl+Shift+T)"
                    FontSize="15" FontWeight="SemiBold"
                    VerticalAlignment="Center" />
-        <ComboBox x:Name="CmbTargetLang" Grid.Column="1" Width="110" Margin="0,0,6,0"
+        <ComboBox x:Name="CmbTargetLang" Grid.Column="1" Width="155" Margin="0,0,6,0"
                   SelectedIndex="0" SelectionChanged="OnTargetLangChanged">
+          <ComboBoxItem x:Name="CmbItemAuto" Content="Tự động (Hoa ↔ Việt)" Tag="auto" />
           <ComboBoxItem Content="Tiếng Việt" Tag="vi" />
+          <ComboBoxItem Content="简体中文" Tag="zh-CN" />
+          <ComboBoxItem Content="繁體中文" Tag="zh-TW" />
           <ComboBoxItem Content="English" Tag="en" />
         </ComboBox>
         <Button x:Name="BtnTranslate" Grid.Column="2" Content="Dịch"

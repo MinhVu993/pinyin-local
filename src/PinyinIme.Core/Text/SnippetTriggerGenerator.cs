@@ -174,3 +174,4 @@ public static partial class SnippetTriggerGenerator
         return sb.ToString().Normalize(NormalizationForm.FormC);
     }
 }
+

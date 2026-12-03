@@ -28,7 +28,11 @@ public sealed class LinuxOnlineTranslator
         return client;
     }
 
-    public async Task<string?> TranslateAsync(string text, string targetLang = "vi", CancellationToken ct = default)
+    public async Task<string?> TranslateAsync(
+        string text,
+        string targetLang = "vi",
+        string sourceLang = "auto",
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -36,8 +40,9 @@ public sealed class LinuxOnlineTranslator
         }
 
         var normalizedText = text.Trim();
-        var normalizedLang = string.IsNullOrWhiteSpace(targetLang) ? "vi" : targetLang.Trim();
-        var cacheKey = $"{normalizedLang}|{normalizedText}";
+        var normalizedTarget = string.IsNullOrWhiteSpace(targetLang) ? "vi" : targetLang.Trim();
+        var normalizedSource = string.IsNullOrWhiteSpace(sourceLang) ? "auto" : sourceLang.Trim();
+        var cacheKey = $"{normalizedSource}|{normalizedTarget}|{normalizedText}";
 
         if (_cache.TryGetValue(cacheKey, out var cached))
         {
@@ -45,9 +50,9 @@ public sealed class LinuxOnlineTranslator
         }
 
         var translated =
-            await TryGoogleClients5Async(normalizedText, normalizedLang, ct).ConfigureAwait(false)
-            ?? await TryGoogleGtxAsync(normalizedText, normalizedLang, ct).ConfigureAwait(false)
-            ?? await TryMyMemoryAsync(normalizedText, normalizedLang, ct).ConfigureAwait(false);
+            await TryGoogleClients5Async(normalizedText, normalizedSource, normalizedTarget, ct).ConfigureAwait(false)
+            ?? await TryGoogleGtxAsync(normalizedText, normalizedSource, normalizedTarget, ct).ConfigureAwait(false)
+            ?? await TryMyMemoryAsync(normalizedText, normalizedSource, normalizedTarget, ct).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(translated))
         {
@@ -63,11 +68,11 @@ public sealed class LinuxOnlineTranslator
         return translated;
     }
 
-    private static async Task<string?> TryGoogleClients5Async(string text, string targetLang, CancellationToken ct)
+    private static async Task<string?> TryGoogleClients5Async(string text, string sourceLang, string targetLang, CancellationToken ct)
     {
         try
         {
-            var url = $"https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl={Uri.EscapeDataString(targetLang)}&q={Uri.EscapeDataString(text)}";
+            var url = $"https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl={Uri.EscapeDataString(sourceLang)}&tl={Uri.EscapeDataString(targetLang)}&q={Uri.EscapeDataString(text)}";
             using var response = await SharedHttpClient.GetAsync(url, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -103,11 +108,11 @@ public sealed class LinuxOnlineTranslator
         }
     }
 
-    private static async Task<string?> TryGoogleGtxAsync(string text, string targetLang, CancellationToken ct)
+    private static async Task<string?> TryGoogleGtxAsync(string text, string sourceLang, string targetLang, CancellationToken ct)
     {
         try
         {
-            var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={Uri.EscapeDataString(targetLang)}&dt=t&q={Uri.EscapeDataString(text)}";
+            var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl={Uri.EscapeDataString(sourceLang)}&tl={Uri.EscapeDataString(targetLang)}&dt=t&q={Uri.EscapeDataString(text)}";
             using var response = await SharedHttpClient.GetAsync(url, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -151,11 +156,14 @@ public sealed class LinuxOnlineTranslator
         }
     }
 
-    private static async Task<string?> TryMyMemoryAsync(string text, string targetLang, CancellationToken ct)
+    private static async Task<string?> TryMyMemoryAsync(string text, string sourceLang, string targetLang, CancellationToken ct)
     {
         try
         {
-            var url = $"https://api.mymemory.translated.net/get?q={Uri.EscapeDataString(text)}&langpair=zh|{Uri.EscapeDataString(targetLang)}";
+            var mmSource = sourceLang.Equals("auto", StringComparison.OrdinalIgnoreCase)
+                ? (targetLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "vi" : "zh")
+                : sourceLang;
+            var url = $"https://api.mymemory.translated.net/get?q={Uri.EscapeDataString(text)}&langpair={Uri.EscapeDataString(mmSource)}|{Uri.EscapeDataString(targetLang)}";
             using var response = await SharedHttpClient.GetAsync(url, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {

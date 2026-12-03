@@ -22,7 +22,7 @@ public sealed class HoverTranslateService : IDisposable
     private readonly HanziLookupService _lookupService;
     private readonly ScreenTextHoverReader _screenReader;
     private readonly OnlineSentenceTranslator _translator;
-    private readonly Func<(bool Enabled, HoverTranslateModifier Modifier)> _getSettings;
+    private readonly Func<(bool Enabled, HoverTranslateModifier Modifier, ChineseScriptMode ScriptMode)> _getSettings;
     private readonly DispatcherTimer _timer;
 
     private HoverTranslateWindow? _window;
@@ -35,7 +35,7 @@ public sealed class HoverTranslateService : IDisposable
     public HoverTranslateService(
         Dispatcher dispatcher,
         HanziLookupService lookupService,
-        Func<(bool Enabled, HoverTranslateModifier Modifier)> getSettings,
+        Func<(bool Enabled, HoverTranslateModifier Modifier, ChineseScriptMode ScriptMode)> getSettings,
         ScreenTextHoverReader? screenReader = null)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -59,7 +59,7 @@ public sealed class HoverTranslateService : IDisposable
             return;
         }
 
-        var (enabled, modifier) = _getSettings();
+        var (enabled, modifier, scriptMode) = _getSettings();
         if (!enabled)
         {
             HidePopupAndReset();
@@ -111,12 +111,38 @@ public sealed class HoverTranslateService : IDisposable
         {
             var read = _screenReader.TryReadTextAtScreenPoint(screenX, screenY, excludeHwnd);
             HoverLookupResult? lookup = null;
+            var isReverseViToZh = false;
+            var reverseSourceText = string.Empty;
+
             if (read.HasValue)
             {
                 var (text, anchor, isSelection) = read.Value;
-                lookup = isSelection || JsonTypingStatsStore.CountHanziChars(text) > 4
-                    ? _lookupService.LookupSentence(text)
-                    : _lookupService.LookupAt(text, anchor);
+                var hanziCount = JsonTypingStatsStore.CountHanziChars(text);
+                if (hanziCount > 0)
+                {
+                    lookup = isSelection || hanziCount > 4
+                        ? _lookupService.LookupSentence(text)
+                        : _lookupService.LookupAt(text, anchor);
+                }
+                else
+                {
+                    // Vietnamese / non-Hanzi text -> translate to Chinese (Simplified or Traditional).
+                    isReverseViToZh = true;
+                    reverseSourceText = text.Trim();
+                    lookup = new HoverLookupResult(
+                        OriginalText: reverseSourceText,
+                        SimplifiedText: reverseSourceText,
+                        PinyinTone: string.Empty,
+                        HanViet: string.Empty,
+                        MeaningVi: LocalizationManager.CurrentLanguage switch
+                        {
+                            UiLanguage.English => "Translating to Chinese...",
+                            UiLanguage.Chinese => "正在翻译为中文...",
+                            _ => "Đang dịch sang tiếng Trung..."
+                        },
+                        CharBreakdown: [],
+                        IsSentenceMode: true);
+                }
             }
 
             if (Volatile.Read(ref _lookupSequence) != seq || _disposed)
@@ -142,10 +168,53 @@ public sealed class HoverTranslateService : IDisposable
                 _window.ShowResult(lookup, cursorDip, workAreaDip);
             });
 
-            if (lookup is not null && lookup.IsSentenceMode)
+            if (isReverseViToZh && !string.IsNullOrWhiteSpace(reverseSourceText))
+            {
+                var zhTarget = scriptMode == ChineseScriptMode.Traditional ? "zh-TW" : "zh-CN";
+                var translatedZh = await _translator.TranslateAsync(reverseSourceText, zhTarget, "auto").ConfigureAwait(false);
+                if (Volatile.Read(ref _lookupSequence) != seq || _disposed)
+                {
+                    return;
+                }
+
+                HoverLookupResult? updated = null;
+                if (!string.IsNullOrWhiteSpace(translatedZh))
+                {
+                    var zhLookup = _lookupService.LookupSentence(translatedZh);
+                    updated = zhLookup is not null
+                        ? zhLookup with { MeaningVi = reverseSourceText }
+                        : new HoverLookupResult(
+                            OriginalText: translatedZh,
+                            SimplifiedText: translatedZh,
+                            PinyinTone: string.Empty,
+                            HanViet: string.Empty,
+                            MeaningVi: reverseSourceText,
+                            CharBreakdown: [],
+                            IsSentenceMode: true);
+                }
+
+                _ = _dispatcher.BeginInvoke(() =>
+                {
+                    if (_disposed || Volatile.Read(ref _lookupSequence) != seq || !_wasModifierHeld)
+                    {
+                        return;
+                    }
+
+                    if (updated is null)
+                    {
+                        _window?.Hide();
+                        return;
+                    }
+
+                    _window ??= new HoverTranslateWindow();
+                    var (cursorDip, workAreaDip) = ConvertScreenPointToDip(screenX, screenY);
+                    _window.ShowResult(updated, cursorDip, workAreaDip);
+                });
+            }
+            else if (lookup is not null && lookup.IsSentenceMode)
             {
                 var targetLang = LocalizationManager.CurrentLanguage == UiLanguage.English ? "en" : "vi";
-                var translated = await _translator.TranslateAsync(lookup.OriginalText, targetLang).ConfigureAwait(false);
+                var translated = await _translator.TranslateAsync(lookup.OriginalText, targetLang, "auto").ConfigureAwait(false);
                 if (!string.IsNullOrWhiteSpace(translated)
                     && Volatile.Read(ref _lookupSequence) == seq
                     && !_disposed)

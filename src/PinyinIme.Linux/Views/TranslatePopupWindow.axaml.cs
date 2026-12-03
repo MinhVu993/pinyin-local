@@ -37,7 +37,7 @@ public partial class TranslatePopupWindow : Window
             _lookupService = new HanziLookupService(_dictionary, new ScriptConverter());
         }
 
-        CmbTargetLang.SelectedIndex = _settings.UiLanguage == UiLanguage.English ? 1 : 0;
+        CmbTargetLang.SelectedIndex = 0;
         ApplyLocalization(_settings.UiLanguage);
 
         KeyDown += OnPopupKeyDown;
@@ -139,9 +139,23 @@ public partial class TranslatePopupWindow : Window
         Close();
     }
 
-    private string GetSelectedTargetLang()
+    private string ResolveTargetLang(string inputText)
     {
-        return CmbTargetLang.SelectedIndex == 1 ? "en" : "vi";
+        if (CmbTargetLang.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+        {
+            if (!string.Equals(tag, "auto", StringComparison.OrdinalIgnoreCase))
+            {
+                return tag;
+            }
+        }
+
+        // Auto-detect direction: Hanzi -> Vietnamese/English; Vietnamese/Latin -> Chinese (Simplified or Traditional).
+        if (JsonTypingStatsStore.CountHanziChars(inputText) > 0)
+        {
+            return _settings.UiLanguage == UiLanguage.English ? "en" : "vi";
+        }
+
+        return _settings.ScriptMode == ChineseScriptMode.Traditional ? "zh-TW" : "zh-CN";
     }
 
     private HoverLookupResult? UpdateOfflineLookup(string? rawText)
@@ -237,7 +251,7 @@ public partial class TranslatePopupWindow : Window
         _translateCts = new CancellationTokenSource();
         var ct = _translateCts.Token;
 
-        var targetLang = GetSelectedTargetLang();
+        var targetLang = ResolveTargetLang(text);
         TxtTranslation.Text = _settings.UiLanguage switch
         {
             UiLanguage.English => "Translating...",
@@ -246,7 +260,7 @@ public partial class TranslatePopupWindow : Window
         };
         TxtStatus.Text = string.Empty;
 
-        var translated = await _translator.TranslateAsync(text, targetLang, ct);
+        var translated = await _translator.TranslateAsync(text, targetLang, "auto", ct);
         if (ct.IsCancellationRequested)
         {
             return;
@@ -262,6 +276,10 @@ public partial class TranslatePopupWindow : Window
             if (!string.IsNullOrWhiteSpace(translated))
             {
                 TxtTranslation.Text = translated;
+                if (targetLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                {
+                    UpdateOfflineLookup(translated);
+                }
                 TxtStatus.Text = _settings.UiLanguage switch
                 {
                     UiLanguage.English => "Online translation ready.",
@@ -380,8 +398,9 @@ public partial class TranslatePopupWindow : Window
             case UiLanguage.English:
                 Title = "Pinyin VG — Quick Translate";
                 TxtHeader.Text = "Quick Sentence Translate (Ctrl+Shift+T)";
+                CmbItemAuto.Content = "Auto (ZH ↔ VI/EN)";
                 BtnTranslate.Content = "Translate";
-                TxtInput.Watermark = "Paste or type Chinese text to translate... (Ctrl+Enter)";
+                TxtInput.Watermark = "Paste or type Chinese or Vietnamese text... (Ctrl+Enter)";
                 LblPinyin.Text = "Pinyin:";
                 LblTranslation.Text = "Translation:";
                 LblBreakdown.Text = "Offline Phrase Breakdown:";
@@ -392,8 +411,9 @@ public partial class TranslatePopupWindow : Window
             case UiLanguage.Chinese:
                 Title = "Pinyin VG — 快捷整句翻译";
                 TxtHeader.Text = "快捷整句翻译 (Ctrl+Shift+T)";
+                CmbItemAuto.Content = "自动 (中 ↔ 越)";
                 BtnTranslate.Content = "翻译";
-                TxtInput.Watermark = "粘贴或输入要翻译的中文句子... (Ctrl+Enter)";
+                TxtInput.Watermark = "粘贴或输入中文或越南语... (Ctrl+Enter)";
                 LblPinyin.Text = "拼音：";
                 LblTranslation.Text = "译文：";
                 LblBreakdown.Text = "离线词义分解：";
@@ -404,8 +424,9 @@ public partial class TranslatePopupWindow : Window
             default:
                 Title = "Pinyin VG — Dịch nhanh";
                 TxtHeader.Text = "Dịch nhanh cả câu (Ctrl+Shift+T)";
+                CmbItemAuto.Content = "Tự động (Hoa ↔ Việt)";
                 BtnTranslate.Content = "Dịch";
-                TxtInput.Watermark = "Dán hoặc nhập câu tiếng Trung cần dịch... (Ctrl+Enter)";
+                TxtInput.Watermark = "Dán hoặc nhập tiếng Trung hoặc tiếng Việt... (Ctrl+Enter)";
                 LblPinyin.Text = "Pinyin:";
                 LblTranslation.Text = "Bản dịch:";
                 LblBreakdown.Text = "Phân tích từ (Offline):";

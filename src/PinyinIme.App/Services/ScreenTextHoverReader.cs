@@ -44,7 +44,7 @@ public sealed class ScreenTextHoverReader
             if (element.TryGetCurrentPattern(ValuePattern.Pattern, out var vpObj) && vpObj is ValuePattern valuePattern)
             {
                 var value = Truncate(valuePattern.Current.Value, MaxTextChars);
-                if (JsonTypingStatsStore.CountHanziChars(value) > 0)
+                if (HasTranslatableText(value))
                 {
                     return (value, 0, false);
                 }
@@ -52,7 +52,7 @@ public sealed class ScreenTextHoverReader
 
             // 3. Fallback: Element Name (labels, buttons, menu items, web links, list items).
             var name = Truncate(element.Current.Name, MaxTextChars);
-            if (JsonTypingStatsStore.CountHanziChars(name) > 0)
+            if (HasTranslatableText(name))
             {
                 return (name, 0, false);
             }
@@ -69,7 +69,7 @@ public sealed class ScreenTextHoverReader
     {
         try
         {
-            // 1. Prioritize highlighted/selected text if it contains Hanzi.
+            // 1. Prioritize highlighted/selected text if it contains translatable text (Hanzi or Vietnamese/Latin).
             try
             {
                 var selections = textPattern.GetSelection();
@@ -77,7 +77,7 @@ public sealed class ScreenTextHoverReader
                 {
                     var selectedRaw = selections[0]?.GetText(MaxTextChars);
                     var selected = Truncate(selectedRaw, MaxTextChars);
-                    if (!string.IsNullOrWhiteSpace(selected) && JsonTypingStatsStore.CountHanziChars(selected) > 0)
+                    if (HasTranslatableText(selected))
                     {
                         return (selected, 0, true);
                     }
@@ -100,7 +100,7 @@ public sealed class ScreenTextHoverReader
                 var lineRange = range.Clone();
                 lineRange.ExpandToEnclosingUnit(TextUnit.Line);
                 var lineRaw = lineRange.GetText(MaxTextChars);
-                if (!string.IsNullOrWhiteSpace(lineRaw) && JsonTypingStatsStore.CountHanziChars(lineRaw) > 0)
+                if (HasTranslatableText(lineRaw))
                 {
                     var cursorOffset = 0;
                     try
@@ -116,7 +116,7 @@ public sealed class ScreenTextHoverReader
 
                     var sentence = ExtractSentenceAroundCursor(lineRaw, cursorOffset);
                     var trimmed = Truncate(sentence, MaxTextChars);
-                    if (!string.IsNullOrWhiteSpace(trimmed) && JsonTypingStatsStore.CountHanziChars(trimmed) > 0)
+                    if (HasTranslatableText(trimmed))
                     {
                         return (trimmed, 0, false);
                     }
@@ -133,7 +133,7 @@ public sealed class ScreenTextHoverReader
             expanded.MoveEndpointByUnit(TextPatternRangeEndpoint.End, TextUnit.Character, 8);
 
             var text = expanded.GetText(16);
-            if (!string.IsNullOrWhiteSpace(text) && JsonTypingStatsStore.CountHanziChars(text) > 0)
+            if (HasTranslatableText(text))
             {
                 return (text, Math.Abs(movedBack), false);
             }
@@ -142,7 +142,7 @@ public sealed class ScreenTextHoverReader
             var wordRange = range.Clone();
             wordRange.ExpandToEnclosingUnit(TextUnit.Word);
             var wordText = wordRange.GetText(16);
-            if (!string.IsNullOrWhiteSpace(wordText) && JsonTypingStatsStore.CountHanziChars(wordText) > 0)
+            if (HasTranslatableText(wordText))
             {
                 return (wordText, 0, false);
             }
@@ -194,7 +194,35 @@ public sealed class ScreenTextHoverReader
     }
 
     private static bool IsSentenceBoundary(char ch)
-        => ch is '。' or '！' or '？' or '\r' or '\n';
+        => ch is '。' or '！' or '？' or '.' or '!' or '?' or '\r' or '\n';
+
+    private static bool HasTranslatableText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        if (JsonTypingStatsStore.CountHanziChars(value) > 0)
+        {
+            return true;
+        }
+
+        var letterCount = 0;
+        foreach (var ch in value)
+        {
+            if (char.IsLetter(ch))
+            {
+                letterCount++;
+                if (letterCount >= 2)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     private static string Truncate(string? value, int maxLen)
     {

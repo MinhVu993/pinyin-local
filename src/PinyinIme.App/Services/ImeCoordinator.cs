@@ -139,7 +139,7 @@ public sealed class ImeCoordinator : IDisposable
             _hoverTranslateService = new HoverTranslateService(
                 _dispatcher,
                 hanziLookupService,
-                () => (_settings.EnableHoverTranslate, _settings.HoverTranslateModifier));
+                () => (_settings.EnableHoverTranslate, _settings.HoverTranslateModifier, _settings.ScriptMode));
 
             var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
             _inputSession = new InputSession(
