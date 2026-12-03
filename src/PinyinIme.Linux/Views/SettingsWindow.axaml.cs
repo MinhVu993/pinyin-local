@@ -25,6 +25,8 @@ public partial class SettingsWindow : Window
     private long? _editingCustomWordId;
     private IReadOnlyList<SnippetEntry> _snippets = Array.Empty<SnippetEntry>();
     private string? _editingSnippetId;
+    private bool _isTriggerManuallyEdited;
+    private bool _isAutoUpdatingTrigger;
     private int _statsChartDays = 7;
     private bool _isInitializing = true;
 
@@ -526,16 +528,67 @@ public partial class SettingsWindow : Window
 
         var item = _snippets[idx];
         _editingSnippetId = item.Id;
-        TxtSnippetTrigger.Text = item.Trigger;
+        _isTriggerManuallyEdited = true;
+        _isAutoUpdatingTrigger = true;
+        try
+        {
+            TxtSnippetTrigger.Text = item.Trigger;
+        }
+        finally
+        {
+            _isAutoUpdatingTrigger = false;
+        }
+
         TxtSnippetTitle.Text = item.Title;
         TxtSnippetContent.Text = item.Content;
         CmbSnippetCategory.SelectedItem = item.Category;
         UpdateSnippetPreview();
     }
 
+    private void OnSnippetTriggerChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (!_isAutoUpdatingTrigger)
+        {
+            _isTriggerManuallyEdited = !string.IsNullOrWhiteSpace(TxtSnippetTrigger.Text);
+        }
+    }
+
+    private void OnSnippetTitleChanged(object? sender, TextChangedEventArgs e)
+    {
+        TryAutoSuggestSnippetTrigger();
+    }
+
     private void OnSnippetContentChanged(object? sender, TextChangedEventArgs e)
     {
         UpdateSnippetPreview();
+        TryAutoSuggestSnippetTrigger();
+    }
+
+    private void TryAutoSuggestSnippetTrigger()
+    {
+        if (!string.IsNullOrEmpty(_editingSnippetId) || _isTriggerManuallyEdited || _isInitializing)
+        {
+            return;
+        }
+
+        var title = TxtSnippetTitle.Text ?? string.Empty;
+        var content = TxtSnippetContent.Text ?? string.Empty;
+        var suggested = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(content)
+            ? string.Empty
+            : SnippetTriggerGenerator.Suggest(
+                title,
+                content,
+                candidate => _snippetStore.GetByTrigger(candidate) is not null);
+
+        _isAutoUpdatingTrigger = true;
+        try
+        {
+            TxtSnippetTrigger.Text = suggested;
+        }
+        finally
+        {
+            _isAutoUpdatingTrigger = false;
+        }
     }
 
     private void UpdateSnippetPreview()
@@ -574,8 +627,18 @@ public partial class SettingsWindow : Window
     private void OnSnippetNewClick(object? sender, RoutedEventArgs e)
     {
         _editingSnippetId = null;
+        _isTriggerManuallyEdited = false;
         LstSnippets.SelectedIndex = -1;
-        TxtSnippetTrigger.Text = string.Empty;
+        _isAutoUpdatingTrigger = true;
+        try
+        {
+            TxtSnippetTrigger.Text = string.Empty;
+        }
+        finally
+        {
+            _isAutoUpdatingTrigger = false;
+        }
+
         TxtSnippetTitle.Text = string.Empty;
         TxtSnippetContent.Text = string.Empty;
         UpdateSnippetPreview();

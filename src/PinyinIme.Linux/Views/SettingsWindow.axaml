@@ -197,11 +197,11 @@
           <!-- Right: Editor, 6 Variable Chips, Live Preview -->
           <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
             <Grid Grid.Row="0" ColumnDefinitions="*,*">
-              <TextBox x:Name="TxtSnippetTrigger" Grid.Column="0" Watermark="Trigger (vd: sig, date)" />
+              <TextBox x:Name="TxtSnippetTrigger" Grid.Column="0" Watermark="Trigger (vd: sig, date)" TextChanged="OnSnippetTriggerChanged" />
               <ComboBox x:Name="CmbSnippetCategory" Grid.Column="1" HorizontalAlignment="Stretch" />
             </Grid>
 
-            <TextBox x:Name="TxtSnippetTitle" Grid.Row="1" Watermark="Tiêu đề ngắn" />
+            <TextBox x:Name="TxtSnippetTitle" Grid.Row="1" Watermark="Tiêu đề ngắn" TextChanged="OnSnippetTitleChanged" />
 
             <!-- 6 Clickable Variable Chips -->
             <WrapPanel Grid.Row="2" Orientation="Horizontal">
