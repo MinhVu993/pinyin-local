@@ -68,6 +68,10 @@ public sealed class ImeCoordinator : IDisposable
     private VoiceRecognitionService? _voiceService;
     private VoiceWindow? _voiceWindow;
     private HoverTranslateService? _hoverTranslateService;
+    private HanziLookupService? _hanziLookupService;
+    private OnlineSentenceTranslator? _onlineTranslator;
+    private QuickTranslateWindow? _quickTranslateWindow;
+    private IntPtr _quickTranslateHwnd;
     private readonly uint _currentProcessId = (uint)Environment.ProcessId;
     private SnippetPaletteWindow? _snippetPaletteWindow;
     private IntPtr _snippetPaletteHwnd;
@@ -135,10 +139,11 @@ public sealed class ImeCoordinator : IDisposable
             _typingStats = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
             _scriptConverter = new ScriptConverter();
 
-            var hanziLookupService = new HanziLookupService(_dictionary, _scriptConverter);
+            _hanziLookupService = new HanziLookupService(_dictionary, _scriptConverter);
+            _onlineTranslator = new OnlineSentenceTranslator();
             _hoverTranslateService = new HoverTranslateService(
                 _dispatcher,
-                hanziLookupService,
+                _hanziLookupService,
                 () => (_settings.EnableHoverTranslate, _settings.HoverTranslateModifier, _settings.ScriptMode));
 
             var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
@@ -449,6 +454,128 @@ public sealed class ImeCoordinator : IDisposable
         _voiceWindow.Show();
     }
 
+    private async void OpenQuickTranslateFromSelectionAsync()
+    {
+        if (_disposed || _hanziLookupService is null || _onlineTranslator is null)
+        {
+            return;
+        }
+
+        string? previousClipboard = null;
+        try
+        {
+            if (System.Windows.Clipboard.ContainsText())
+            {
+                previousClipboard = System.Windows.Clipboard.GetText();
+            }
+
+            System.Windows.Clipboard.Clear();
+        }
+        catch
+        {
+            // Ignore clipboard lock errors.
+        }
+
+        SendCtrlC();
+        await Task.Delay(110);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        string? captured = null;
+        try
+        {
+            if (System.Windows.Clipboard.ContainsText())
+            {
+                captured = System.Windows.Clipboard.GetText()?.Trim();
+            }
+        }
+        catch
+        {
+            // Ignore clipboard lock errors.
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousClipboard)
+            && !string.Equals(previousClipboard, captured, StringComparison.Ordinal))
+        {
+            try
+            {
+                System.Windows.Clipboard.SetText(previousClipboard);
+            }
+            catch
+            {
+                // Ignore clipboard restore errors.
+            }
+        }
+
+        var textToTranslate = !string.IsNullOrWhiteSpace(captured) ? captured : previousClipboard;
+
+        if (_quickTranslateWindow is null)
+        {
+            _quickTranslateWindow = new QuickTranslateWindow(
+                _hanziLookupService,
+                _onlineTranslator,
+                () => _settings.ScriptMode);
+            var hwnd = new WindowInteropHelper(_quickTranslateWindow).EnsureHandle();
+            Volatile.Write(ref _quickTranslateHwnd, hwnd);
+        }
+
+        _quickTranslateWindow.OpenWithText(textToTranslate);
+    }
+
+    private static void SendCtrlC()
+    {
+        const ushort vkC = 0x43;
+        var inputs = new Win32Native.INPUT[]
+        {
+            // Release Shift in case user is still holding Ctrl+Shift+T
+            new()
+            {
+                type = Win32Native.INPUT_KEYBOARD,
+                U = new Win32Native.InputUnion
+                {
+                    ki = new Win32Native.KEYBDINPUT { wVk = Win32Native.VK_SHIFT, dwFlags = Win32Native.KEYEVENTF_KEYUP }
+                }
+            },
+            new()
+            {
+                type = Win32Native.INPUT_KEYBOARD,
+                U = new Win32Native.InputUnion
+                {
+                    ki = new Win32Native.KEYBDINPUT { wVk = Win32Native.VK_CONTROL }
+                }
+            },
+            new()
+            {
+                type = Win32Native.INPUT_KEYBOARD,
+                U = new Win32Native.InputUnion
+                {
+                    ki = new Win32Native.KEYBDINPUT { wVk = vkC }
+                }
+            },
+            new()
+            {
+                type = Win32Native.INPUT_KEYBOARD,
+                U = new Win32Native.InputUnion
+                {
+                    ki = new Win32Native.KEYBDINPUT { wVk = vkC, dwFlags = Win32Native.KEYEVENTF_KEYUP }
+                }
+            },
+            new()
+            {
+                type = Win32Native.INPUT_KEYBOARD,
+                U = new Win32Native.InputUnion
+                {
+                    ki = new Win32Native.KEYBDINPUT { wVk = Win32Native.VK_CONTROL, dwFlags = Win32Native.KEYEVENTF_KEYUP }
+                }
+            }
+        };
+
+        _ = Win32Native.SendInput((uint)inputs.Length, inputs, System.Runtime.InteropServices.Marshal.SizeOf<Win32Native.INPUT>());
+    }
+
     public void ToggleSnippetPaletteWindow()
         => ToggleSnippetPaletteWindowInternal(IntPtr.Zero);
 
@@ -716,8 +843,17 @@ public sealed class ImeCoordinator : IDisposable
             return true;
         }
 
+        if (keyEvent.IsKeyDown && keyEvent.CtrlPressed && keyEvent.ShiftPressed && !keyEvent.AltPressed && !keyEvent.WinPressed && keyEvent.Key == ImeKey.T)
+        {
+            _dispatcher.BeginInvoke(OpenQuickTranslateFromSelectionAsync);
+            return true;
+        }
+
+        var currentFg = Win32Native.GetForegroundWindow();
         var paletteHwnd = Volatile.Read(ref _snippetPaletteHwnd);
-        if (paletteHwnd != IntPtr.Zero && Win32Native.GetForegroundWindow() == paletteHwnd)
+        var quickTranslateHwnd = Volatile.Read(ref _quickTranslateHwnd);
+        if ((paletteHwnd != IntPtr.Zero && currentFg == paletteHwnd)
+            || (quickTranslateHwnd != IntPtr.Zero && currentFg == quickTranslateHwnd))
         {
             if (keyEvent.Key == ImeKey.Shift && !keyEvent.IsKeyDown)
             {
@@ -1542,6 +1678,13 @@ public sealed class ImeCoordinator : IDisposable
 
         _voiceService?.Dispose();
         _voiceService = null;
+
+        if (_quickTranslateWindow is not null)
+        {
+            Volatile.Write(ref _quickTranslateHwnd, IntPtr.Zero);
+            _quickTranslateWindow.Close();
+            _quickTranslateWindow = null;
+        }
 
         if (_candidateWindow is not null)
         {
