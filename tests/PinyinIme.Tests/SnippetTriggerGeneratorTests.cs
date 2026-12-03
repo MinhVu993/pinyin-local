@@ -20,7 +20,7 @@ public sealed class SnippetTriggerGeneratorTests
     [Fact]
     public void Suggest_FallsBackToContent_AndStripsPlaceholders()
     {
-        Assert.Equal("hh", SnippetTriggerGenerator.Suggest("", "{date_cn} Họp hàng tuần {cursor}"));
+        Assert.Equal("hht", SnippetTriggerGenerator.Suggest("", "{date_cn} Họp hàng tuần {cursor}"));
         Assert.Equal("mau", SnippetTriggerGenerator.Suggest("", "{date} {cursor}"));
     }
 }
