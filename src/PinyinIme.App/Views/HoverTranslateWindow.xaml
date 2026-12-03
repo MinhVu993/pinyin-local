@@ -9,7 +9,7 @@
         ShowInTaskbar="False"
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"
-        MaxWidth="380"
+        MaxWidth="480"
         IsHitTestVisible="False">
     <Border Margin="8"
             Background="{DynamicResource ImePopupBackgroundBrush}"
@@ -29,32 +29,37 @@
             <Border Background="{DynamicResource ImeHeaderBackgroundBrush}"
                     CornerRadius="11,11,0,0"
                     Padding="12,8,12,8">
-                <WrapPanel VerticalAlignment="Center">
+                <StackPanel>
                     <TextBlock x:Name="HanziText"
                                FontFamily="{StaticResource ImeHanziFont}"
-                               FontSize="20"
+                               FontSize="18"
                                FontWeight="Bold"
                                Foreground="{DynamicResource ImeTextBrush}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
-                    <TextBlock x:Name="PinyinText"
-                               FontFamily="{StaticResource ImeUiFont}"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ImeAccentBrush}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
-                    <Border x:Name="HanVietPill"
-                            Style="{StaticResource ImeAccentBadgeBorderStyle}"
-                            VerticalAlignment="Center"
-                            Padding="7,2">
-                        <TextBlock x:Name="HanVietText"
+                               TextWrapping="Wrap"
+                               LineHeight="25" />
+                    <DockPanel Margin="0,3,0,0" LastChildFill="True">
+                        <Border x:Name="HanVietPill"
+                                DockPanel.Dock="Right"
+                                Style="{StaticResource ImeAccentBadgeBorderStyle}"
+                                VerticalAlignment="Center"
+                                Margin="8,0,0,0"
+                                Padding="7,2">
+                            <TextBlock x:Name="HanVietText"
+                                       FontFamily="{StaticResource ImeUiFont}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ImeAccentBrush}" />
+                        </Border>
+                        <TextBlock x:Name="PinyinText"
                                    FontFamily="{StaticResource ImeUiFont}"
-                                   FontSize="12"
+                                   FontSize="13.5"
                                    FontWeight="SemiBold"
-                                   Foreground="{DynamicResource ImeAccentBrush}" />
-                    </Border>
-                </WrapPanel>
+                                   Foreground="{DynamicResource ImeAccentBrush}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="19"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
             </Border>
 
             <!-- Divider -->

@@ -1,10 +1,12 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
+using PinyinIme.App.Localization;
 using PinyinIme.App.Native;
 using PinyinIme.App.Views;
 using PinyinIme.Core.Models;
 using PinyinIme.Core.Services;
+using PinyinIme.Core.Storage;
 using PinyinIme.Core.Text;
 
 namespace PinyinIme.App.Services;
@@ -19,6 +21,7 @@ public sealed class HoverTranslateService : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly HanziLookupService _lookupService;
     private readonly ScreenTextHoverReader _screenReader;
+    private readonly OnlineSentenceTranslator _translator;
     private readonly Func<(bool Enabled, HoverTranslateModifier Modifier)> _getSettings;
     private readonly DispatcherTimer _timer;
 
@@ -39,6 +42,7 @@ public sealed class HoverTranslateService : IDisposable
         _lookupService = lookupService ?? throw new ArgumentNullException(nameof(lookupService));
         _getSettings = getSettings ?? throw new ArgumentNullException(nameof(getSettings));
         _screenReader = screenReader ?? new ScreenTextHoverReader();
+        _translator = new OnlineSentenceTranslator();
 
         _timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
         {
@@ -103,13 +107,16 @@ public sealed class HoverTranslateService : IDisposable
         var screenX = pt.X;
         var screenY = pt.Y;
 
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
             var read = _screenReader.TryReadTextAtScreenPoint(screenX, screenY, excludeHwnd);
             HoverLookupResult? lookup = null;
             if (read.HasValue)
             {
-                lookup = _lookupService.LookupAt(read.Value.Text, read.Value.AnchorIndex);
+                var (text, anchor, isSelection) = read.Value;
+                lookup = isSelection || JsonTypingStatsStore.CountHanziChars(text) > 4
+                    ? _lookupService.LookupSentence(text)
+                    : _lookupService.LookupAt(text, anchor);
             }
 
             if (Volatile.Read(ref _lookupSequence) != seq || _disposed)
@@ -117,7 +124,7 @@ public sealed class HoverTranslateService : IDisposable
                 return;
             }
 
-            _dispatcher.BeginInvoke(() =>
+            _ = _dispatcher.BeginInvoke(() =>
             {
                 if (_disposed || Volatile.Read(ref _lookupSequence) != seq || !_wasModifierHeld)
                 {
@@ -134,6 +141,29 @@ public sealed class HoverTranslateService : IDisposable
                 var (cursorDip, workAreaDip) = ConvertScreenPointToDip(screenX, screenY);
                 _window.ShowResult(lookup, cursorDip, workAreaDip);
             });
+
+            if (lookup is not null && lookup.IsSentenceMode)
+            {
+                var targetLang = LocalizationManager.CurrentLanguage == UiLanguage.English ? "en" : "vi";
+                var translated = await _translator.TranslateAsync(lookup.OriginalText, targetLang).ConfigureAwait(false);
+                if (!string.IsNullOrWhiteSpace(translated)
+                    && Volatile.Read(ref _lookupSequence) == seq
+                    && !_disposed)
+                {
+                    var updated = lookup with { MeaningVi = translated };
+                    _ = _dispatcher.BeginInvoke(() =>
+                    {
+                        if (_disposed || Volatile.Read(ref _lookupSequence) != seq || !_wasModifierHeld)
+                        {
+                            return;
+                        }
+
+                        _window ??= new HoverTranslateWindow();
+                        var (cursorDip, workAreaDip) = ConvertScreenPointToDip(screenX, screenY);
+                        _window.ShowResult(updated, cursorDip, workAreaDip);
+                    });
+                }
+            }
         });
     }
 

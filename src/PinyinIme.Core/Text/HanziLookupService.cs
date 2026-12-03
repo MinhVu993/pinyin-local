@@ -16,7 +16,9 @@ public sealed record HoverLookupResult(
     string PinyinTone,
     string HanViet,
     string MeaningVi,
-    IReadOnlyList<CharBreakdownItem> CharBreakdown);
+    IReadOnlyList<CharBreakdownItem> CharBreakdown,
+    bool IsSentenceMode = false,
+    string? OfflineGlossFallback = null);
 
 /// <summary>
 /// 100% offline Hanzi lookup service for Hover Translate.
@@ -27,6 +29,7 @@ public sealed class HanziLookupService
 {
     private const int MaxMatchLength = 6;
     private const int MaxLookbackChars = 2;
+    private const int MaxSentenceChars = 400;
 
     private readonly IDictionaryRepository _dictionary;
     private readonly IScriptConverter _scriptConverter;
@@ -184,6 +187,259 @@ public sealed class HanziLookupService
         }
 
         return null;
+    }
+
+    public HoverLookupResult? LookupSentence(string? rawText)
+    {
+        if (string.IsNullOrWhiteSpace(rawText))
+        {
+            return null;
+        }
+
+        var cleaned = rawText.Trim();
+        if (cleaned.Length > MaxSentenceChars)
+        {
+            cleaned = cleaned[..MaxSentenceChars].TrimEnd();
+        }
+
+        var runes = cleaned.EnumerateRunes().ToList();
+        var hanziCount = 0;
+        var hasSpaceOrAsciiOrSentencePunct = false;
+
+        foreach (var rune in runes)
+        {
+            if (IsHanziRune(rune))
+            {
+                hanziCount++;
+            }
+            else if (Rune.IsWhiteSpace(rune) || IsAsciiWordChar(rune) || IsSentencePunctuation(rune))
+            {
+                hasSpaceOrAsciiOrSentencePunct = true;
+            }
+        }
+
+        if (hanziCount == 0)
+        {
+            return null;
+        }
+
+        if (hanziCount <= 4 && !hasSpaceOrAsciiOrSentencePunct)
+        {
+            return LookupAt(cleaned, 0);
+        }
+
+        var simplifiedSentence = _scriptConverter.ConvertFromAny(cleaned, ChineseScriptMode.Simplified);
+        var pinyinBuilder = new StringBuilder(cleaned.Length * 4);
+        var glossParts = new List<string>();
+        var seenGlossKeys = new HashSet<string>(StringComparer.Ordinal);
+        var prevWasOpenBracket = false;
+
+        var i = 0;
+        while (i < runes.Count)
+        {
+            var r = runes[i];
+            if (Rune.IsWhiteSpace(r))
+            {
+                i++;
+                continue;
+            }
+
+            if (IsHanziRune(r))
+            {
+                // Find contiguous Hanzi run length up to MaxMatchLength
+                var maxRun = 1;
+                while (maxRun < MaxMatchLength && i + maxRun < runes.Count && IsHanziRune(runes[i + maxRun]))
+                {
+                    maxRun++;
+                }
+
+                DictEntry? matchedEntry = null;
+                string? matchedOrig = null;
+                var matchedLen = 0;
+
+                for (var len = maxRun; len >= 2; len--)
+                {
+                    var origSlice = ConcatRunes(runes, i, len);
+                    var simpSlice = _scriptConverter.ConvertFromAny(origSlice, ChineseScriptMode.Simplified);
+                    var matches = _dictionary.QueryBySimplified(simpSlice, limit: 1);
+                    if (matches.Count > 0)
+                    {
+                        matchedEntry = matches[0];
+                        matchedOrig = origSlice;
+                        matchedLen = len;
+                        break;
+                    }
+                }
+
+                if (matchedEntry is not null && matchedOrig is not null)
+                {
+                    AppendToken(pinyinBuilder, matchedEntry.PinyinTone, prevWasOpenBracket);
+                    prevWasOpenBracket = false;
+
+                    if (!string.IsNullOrWhiteSpace(matchedEntry.MeaningVi) && seenGlossKeys.Add(matchedOrig))
+                    {
+                        glossParts.Add($"{matchedOrig}: {ShortenGloss(matchedEntry.MeaningVi)}");
+                    }
+
+                    i += matchedLen;
+                    continue;
+                }
+
+                // Single-character fallback
+                var singleOrig = r.ToString();
+                var singleSimp = _scriptConverter.ConvertFromAny(singleOrig, ChineseScriptMode.Simplified);
+                var singleEntries = _dictionary.QueryBySimplified(singleSimp, limit: 1);
+                string? pinyinTone = null;
+                string? meaningVi = null;
+
+                if (singleEntries.Count > 0)
+                {
+                    pinyinTone = singleEntries[0].PinyinTone;
+                    meaningVi = singleEntries[0].MeaningVi;
+                }
+                else
+                {
+                    var reading = _dictionary.GetBestReadingForChar(singleSimp);
+                    if (reading is not null)
+                    {
+                        pinyinTone = reading.PinyinTone;
+                        meaningVi = reading.MeaningVi;
+                    }
+                }
+
+                AppendToken(pinyinBuilder, string.IsNullOrWhiteSpace(pinyinTone) ? singleOrig : pinyinTone, prevWasOpenBracket);
+                prevWasOpenBracket = false;
+
+                if (!string.IsNullOrWhiteSpace(meaningVi) && glossParts.Count < 8 && seenGlossKeys.Add(singleOrig))
+                {
+                    glossParts.Add($"{singleOrig}: {ShortenGloss(meaningVi)}");
+                }
+
+                i++;
+                continue;
+            }
+
+            if (IsOpenBracket(r))
+            {
+                AppendToken(pinyinBuilder, r.ToString(), prevWasOpenBracket);
+                prevWasOpenBracket = true;
+                i++;
+                continue;
+            }
+
+            if (IsClosingOrAttachedPunctuation(r))
+            {
+                pinyinBuilder.Append(r.ToString());
+                prevWasOpenBracket = false;
+                i++;
+                continue;
+            }
+
+            // Consume contiguous ASCII / non-Hanzi token (e.g., MPR, 12/05, 11:30)
+            var tokenStart = i;
+            var tokenSb = new StringBuilder();
+            while (i < runes.Count
+                && !Rune.IsWhiteSpace(runes[i])
+                && !IsHanziRune(runes[i])
+                && !IsOpenBracket(runes[i])
+                && !IsCjkPunctuation(runes[i]))
+            {
+                tokenSb.Append(runes[i].ToString());
+                i++;
+            }
+
+            if (i == tokenStart)
+            {
+                tokenSb.Append(r.ToString());
+                i++;
+            }
+
+            AppendToken(pinyinBuilder, tokenSb.ToString(), prevWasOpenBracket);
+            prevWasOpenBracket = false;
+        }
+
+        var offlineGloss = glossParts.Count > 0 ? string.Join(" · ", glossParts) : string.Empty;
+
+        return new HoverLookupResult(
+            OriginalText: cleaned,
+            SimplifiedText: simplifiedSentence,
+            PinyinTone: pinyinBuilder.ToString().Trim(),
+            HanViet: string.Empty,
+            MeaningVi: offlineGloss,
+            CharBreakdown: Array.Empty<CharBreakdownItem>(),
+            IsSentenceMode: true,
+            OfflineGlossFallback: offlineGloss);
+    }
+
+    private static string ConcatRunes(List<Rune> runes, int start, int count)
+    {
+        var sb = new StringBuilder(count * 2);
+        for (var k = 0; k < count; k++)
+        {
+            sb.Append(runes[start + k].ToString());
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendToken(StringBuilder sb, string token, bool prevWasOpenBracket)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return;
+        }
+
+        if (sb.Length > 0 && !prevWasOpenBracket)
+        {
+            sb.Append(' ');
+        }
+
+        sb.Append(token.Trim());
+    }
+
+    private static string ShortenGloss(string meaning)
+    {
+        var trimmed = meaning.Trim();
+        var sepIdx = trimmed.IndexOfAny(new[] { ';', '；' });
+        if (sepIdx > 0 && sepIdx < trimmed.Length)
+        {
+            trimmed = trimmed[..sepIdx].Trim();
+        }
+
+        return trimmed.Length <= 48 ? trimmed : trimmed[..48].TrimEnd() + "…";
+    }
+
+    private static bool IsAsciiWordChar(Rune rune)
+    {
+        var v = rune.Value;
+        return (v >= 'A' && v <= 'Z') || (v >= 'a' && v <= 'z') || (v >= '0' && v <= '9');
+    }
+
+    private static bool IsSentencePunctuation(Rune rune)
+    {
+        var v = rune.Value;
+        return v is '。' or '！' or '？' or '，' or '、' or '；' or '：'
+            or '.' or ',' or '!' or '?' or ';' or ':' or '\r' or '\n';
+    }
+
+    private static bool IsCjkPunctuation(Rune rune)
+    {
+        var v = rune.Value;
+        return (v >= 0x3000 && v <= 0x303F) || (v >= 0xFF00 && v <= 0xFFEF);
+    }
+
+    private static bool IsOpenBracket(Rune rune)
+    {
+        var v = rune.Value;
+        return v is '(' or '[' or '{' or '（' or '【' or '「' or '『' or '《' or '〈';
+    }
+
+    private static bool IsClosingOrAttachedPunctuation(Rune rune)
+    {
+        var v = rune.Value;
+        return v is '。' or '！' or '？' or '，' or '、' or '；' or '：'
+            or '）' or '】' or '」' or '』' or '》' or '〉'
+            or '.' or ',' or '!' or '?' or ';' or ':' or ')' or ']' or '}';
     }
 
     private IReadOnlyList<CharBreakdownItem> BuildCharBreakdown(string original, string simplified)

@@ -11,9 +11,10 @@ namespace PinyinIme.App.Services;
 /// </summary>
 public sealed class ScreenTextHoverReader
 {
-    private const int MaxFallbackChars = 64;
+    private const int MaxTextChars = 400;
+    private const int SentenceSplitThreshold = 80;
 
-    public (string Text, int AnchorIndex)? TryReadTextAtScreenPoint(int screenX, int screenY, IntPtr excludeHwnd)
+    public (string Text, int AnchorIndex, bool IsSelection)? TryReadTextAtScreenPoint(int screenX, int screenY, IntPtr excludeHwnd)
     {
         try
         {
@@ -42,18 +43,18 @@ public sealed class ScreenTextHoverReader
             // 2. Fallback: ValuePattern (text boxes, address bars, legacy inputs).
             if (element.TryGetCurrentPattern(ValuePattern.Pattern, out var vpObj) && vpObj is ValuePattern valuePattern)
             {
-                var value = Truncate(valuePattern.Current.Value, MaxFallbackChars);
+                var value = Truncate(valuePattern.Current.Value, MaxTextChars);
                 if (JsonTypingStatsStore.CountHanziChars(value) > 0)
                 {
-                    return (value, 0);
+                    return (value, 0, false);
                 }
             }
 
             // 3. Fallback: Element Name (labels, buttons, menu items, web links, list items).
-            var name = Truncate(element.Current.Name, MaxFallbackChars);
+            var name = Truncate(element.Current.Name, MaxTextChars);
             if (JsonTypingStatsStore.CountHanziChars(name) > 0)
             {
-                return (name, 0);
+                return (name, 0, false);
             }
 
             return null;
@@ -64,16 +65,69 @@ public sealed class ScreenTextHoverReader
         }
     }
 
-    private static (string Text, int AnchorIndex)? TryReadFromTextPattern(TextPattern textPattern, System.Windows.Point point)
+    private static (string Text, int AnchorIndex, bool IsSelection)? TryReadFromTextPattern(TextPattern textPattern, System.Windows.Point point)
     {
         try
         {
+            // 1. Prioritize highlighted/selected text if it contains Hanzi.
+            try
+            {
+                var selections = textPattern.GetSelection();
+                if (selections is not null && selections.Length > 0)
+                {
+                    var selectedRaw = selections[0]?.GetText(MaxTextChars);
+                    var selected = Truncate(selectedRaw, MaxTextChars);
+                    if (!string.IsNullOrWhiteSpace(selected) && JsonTypingStatsStore.CountHanziChars(selected) > 0)
+                    {
+                        return (selected, 0, true);
+                    }
+                }
+            }
+            catch
+            {
+                // Some providers throw on GetSelection(); fall through to RangeFromPoint.
+            }
+
             var range = textPattern.RangeFromPoint(point);
             if (range is null)
             {
                 return null;
             }
 
+            // 2. Try expanding to enclosing line for full-sentence context.
+            try
+            {
+                var lineRange = range.Clone();
+                lineRange.ExpandToEnclosingUnit(TextUnit.Line);
+                var lineRaw = lineRange.GetText(MaxTextChars);
+                if (!string.IsNullOrWhiteSpace(lineRaw) && JsonTypingStatsStore.CountHanziChars(lineRaw) > 0)
+                {
+                    var cursorOffset = 0;
+                    try
+                    {
+                        var prefixRange = lineRange.Clone();
+                        prefixRange.MoveEndpointByRange(TextPatternRangeEndpoint.End, range, TextPatternRangeEndpoint.Start);
+                        cursorOffset = prefixRange.GetText(MaxTextChars)?.Length ?? 0;
+                    }
+                    catch
+                    {
+                        cursorOffset = 0;
+                    }
+
+                    var sentence = ExtractSentenceAroundCursor(lineRaw, cursorOffset);
+                    var trimmed = Truncate(sentence, MaxTextChars);
+                    if (!string.IsNullOrWhiteSpace(trimmed) && JsonTypingStatsStore.CountHanziChars(trimmed) > 0)
+                    {
+                        return (trimmed, 0, false);
+                    }
+                }
+            }
+            catch
+            {
+                // Fall through to character window / word unit.
+            }
+
+            // 3. Fallback: small character window around cursor.
             var expanded = range.Clone();
             var movedBack = expanded.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, -2);
             expanded.MoveEndpointByUnit(TextPatternRangeEndpoint.End, TextUnit.Character, 8);
@@ -81,16 +135,16 @@ public sealed class ScreenTextHoverReader
             var text = expanded.GetText(16);
             if (!string.IsNullOrWhiteSpace(text) && JsonTypingStatsStore.CountHanziChars(text) > 0)
             {
-                return (text, Math.Abs(movedBack));
+                return (text, Math.Abs(movedBack), false);
             }
 
-            // Fallback to enclosing word unit
+            // 4. Fallback to enclosing word unit.
             var wordRange = range.Clone();
             wordRange.ExpandToEnclosingUnit(TextUnit.Word);
             var wordText = wordRange.GetText(16);
             if (!string.IsNullOrWhiteSpace(wordText) && JsonTypingStatsStore.CountHanziChars(wordText) > 0)
             {
-                return (wordText, 0);
+                return (wordText, 0, false);
             }
 
             return null;
@@ -100,6 +154,47 @@ public sealed class ScreenTextHoverReader
             return null;
         }
     }
+
+    private static string ExtractSentenceAroundCursor(string lineText, int cursorOffset)
+    {
+        var trimmed = lineText.Trim();
+        if (trimmed.Length <= SentenceSplitThreshold)
+        {
+            return trimmed;
+        }
+
+        var clamped = Math.Clamp(cursorOffset, 0, Math.Max(0, lineText.Length - 1));
+        var start = 0;
+        for (var i = clamped - 1; i >= 0; i--)
+        {
+            if (IsSentenceBoundary(lineText[i]))
+            {
+                start = i + 1;
+                break;
+            }
+        }
+
+        var end = lineText.Length;
+        for (var i = clamped; i < lineText.Length; i++)
+        {
+            if (IsSentenceBoundary(lineText[i]))
+            {
+                end = lineText[i] is '\r' or '\n' ? i : i + 1;
+                break;
+            }
+        }
+
+        if (end <= start)
+        {
+            return trimmed;
+        }
+
+        var slice = lineText[start..end].Trim();
+        return string.IsNullOrWhiteSpace(slice) ? trimmed : slice;
+    }
+
+    private static bool IsSentenceBoundary(char ch)
+        => ch is '。' or '！' or '？' or '\r' or '\n';
 
     private static string Truncate(string? value, int maxLen)
     {

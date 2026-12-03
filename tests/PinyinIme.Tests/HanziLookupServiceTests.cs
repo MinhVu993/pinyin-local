@@ -47,7 +47,14 @@ public sealed class HanziLookupServiceTests
         {
             ["學習"] = "学习",
             ["學"] = "学",
-            ["習"] = "习"
+            ["習"] = "习",
+            ["為"] = "为",
+            ["確保"] = "确保",
+            ["簽核"] = "签核",
+            ["簽"] = "签",
+            ["核決"] = "核决",
+            ["權限"] = "权限",
+            ["為確保 MPR 簽核主管符合核決權限"] = "为确保 MPR 签核主管符合核决权限"
         };
 
         public string Convert(string text, ChineseScriptMode mode) => text;
@@ -155,6 +162,52 @@ public sealed class HanziLookupServiceTests
         Assert.Null(service.LookupAt(null));
         Assert.Null(service.LookupAt(""));
         Assert.Null(service.LookupAt("Hello world 123 !@#"));
+    }
+
+    [Fact]
+    public void LookupSentence_FullTraditionalSentenceWithAscii_ReturnsSentenceModeWithPinyinAndOfflineGloss()
+    {
+        var repo = new FakeDictionaryRepository();
+        repo.AddEntry(new DictEntry("为", "wei", "wèi", "w", 1, 8000, "vi", "để, vì"));
+        repo.AddEntry(new DictEntry("确保", "que bao", "què bǎo", "qb", 2, 7500, "xác bảo", "đảm bảo"));
+        repo.AddEntry(new DictEntry("签核", "qian he", "qiān hé", "qh", 2, 6000, "thiêm hạch", "ký duyệt"));
+        repo.AddEntry(new DictEntry("主管", "zhu guan", "zhǔ guǎn", "zg", 2, 7200, "chủ quản", "chủ quản, người phụ trách"));
+        repo.AddEntry(new DictEntry("符合", "fu he", "fú hé", "fh", 2, 7100, "phù hợp", "phù hợp"));
+        repo.AddEntry(new DictEntry("核决", "he jue", "hé jué", "hj", 2, 5500, "hạch quyết", "phê duyệt"));
+        repo.AddEntry(new DictEntry("权限", "quan xian", "quán xiàn", "qx", 2, 7000, "quyền hạn", "quyền hạn"));
+
+        var service = new HanziLookupService(repo, new FakeScriptConverter());
+        var result = service.LookupSentence("為確保 MPR 簽核主管符合核決權限");
+
+        Assert.NotNull(result);
+        Assert.True(result.IsSentenceMode);
+        Assert.Equal("為確保 MPR 簽核主管符合核決權限", result.OriginalText);
+        Assert.Equal("为确保 MPR 签核主管符合核决权限", result.SimplifiedText);
+        Assert.Contains("MPR", result.PinyinTone);
+        Assert.Equal("wèi què bǎo MPR qiān hé zhǔ guǎn fú hé hé jué quán xiàn", result.PinyinTone);
+        Assert.False(string.IsNullOrWhiteSpace(result.MeaningVi));
+        Assert.Contains("確保: đảm bảo", result.MeaningVi);
+        Assert.Contains("主管: chủ quản", result.MeaningVi);
+        Assert.Contains("權限: quyền hạn", result.MeaningVi);
+        Assert.Equal(result.MeaningVi, result.OfflineGlossFallback);
+    }
+
+    [Fact]
+    public void LookupSentence_ShortWordWithoutSpaces_DelegatesToWordMode()
+    {
+        var repo = new FakeDictionaryRepository();
+        repo.AddEntry(new DictEntry("你好", "ni hao", "nǐ hǎo", "nh", 2, 9500, "nhĩ hảo", "xin chào"));
+        repo.AddChar(new CharReading("你", "ni", "nǐ", "nhĩ", "bạn", 5000));
+        repo.AddChar(new CharReading("好", "hao", "hǎo", "hảo", "tốt", 5000));
+
+        var service = new HanziLookupService(repo, new FakeScriptConverter());
+        var result = service.LookupSentence("你好");
+
+        Assert.NotNull(result);
+        Assert.False(result.IsSentenceMode);
+        Assert.Equal("nhĩ hảo", result.HanViet);
+        Assert.Equal("xin chào", result.MeaningVi);
+        Assert.Equal(2, result.CharBreakdown.Count);
     }
 
     [Fact]
