@@ -43,6 +43,8 @@ public sealed class SnippetsViewModel : ObservableObject
     private string _editContent = string.Empty;
     private string _livePreviewText;
     private string _statusMessage = string.Empty;
+    private bool _isTriggerManuallyEdited;
+    private bool _isAutoUpdatingTrigger;
     private ChineseScriptMode _lastPreviewScriptMode;
     private bool _isReloading;
 
@@ -150,13 +152,27 @@ public sealed class SnippetsViewModel : ObservableObject
     public string EditTrigger
     {
         get => _editTrigger;
-        set => SetProperty(ref _editTrigger, value ?? string.Empty);
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (SetProperty(ref _editTrigger, normalized) && !_isAutoUpdatingTrigger)
+            {
+                _isTriggerManuallyEdited = !string.IsNullOrWhiteSpace(normalized);
+            }
+        }
     }
 
     public string EditTitle
     {
         get => _editTitle;
-        set => SetProperty(ref _editTitle, value ?? string.Empty);
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (SetProperty(ref _editTitle, normalized))
+            {
+                TryAutoSuggestTrigger();
+            }
+        }
     }
 
     public string EditCategory
@@ -182,6 +198,7 @@ public sealed class SnippetsViewModel : ObservableObject
             if (SetProperty(ref _editContent, normalized))
             {
                 RefreshPreview();
+                TryAutoSuggestTrigger();
             }
         }
     }
@@ -589,8 +606,18 @@ public sealed class SnippetsViewModel : ObservableObject
     {
         var selectionChanged = _selectedSnippet is not null;
         _selectedSnippet = null;
+        _isTriggerManuallyEdited = false;
 
-        EditTrigger = string.Empty;
+        _isAutoUpdatingTrigger = true;
+        try
+        {
+            EditTrigger = string.Empty;
+        }
+        finally
+        {
+            _isAutoUpdatingTrigger = false;
+        }
+
         EditTitle = string.Empty;
         EditCategory = SnippetEntry.DefaultCategory;
         EditContent = string.Empty;
@@ -607,11 +634,46 @@ public sealed class SnippetsViewModel : ObservableObject
 
     private void PopulateFormFromEntry(SnippetEntry entry)
     {
-        EditTrigger = entry.Trigger;
+        _isTriggerManuallyEdited = true;
+        _isAutoUpdatingTrigger = true;
+        try
+        {
+            EditTrigger = entry.Trigger;
+        }
+        finally
+        {
+            _isAutoUpdatingTrigger = false;
+        }
+
         EditTitle = entry.Title;
         EditCategory = entry.Category;
         EditContent = entry.Content;
         UpdateLivePreview(_getScriptMode());
+    }
+
+    private void TryAutoSuggestTrigger()
+    {
+        if (_selectedSnippet is not null || _isTriggerManuallyEdited || _isReloading)
+        {
+            return;
+        }
+
+        var suggested = string.IsNullOrWhiteSpace(_editTitle) && string.IsNullOrWhiteSpace(_editContent)
+            ? string.Empty
+            : SnippetTriggerGenerator.Suggest(
+                _editTitle,
+                _editContent,
+                candidate => _snippetStore.GetByTrigger(candidate) is not null);
+
+        _isAutoUpdatingTrigger = true;
+        try
+        {
+            EditTrigger = suggested;
+        }
+        finally
+        {
+            _isAutoUpdatingTrigger = false;
+        }
     }
 
     private void Import()
