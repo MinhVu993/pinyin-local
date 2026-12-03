@@ -520,12 +520,18 @@
                                  IsChecked="{Binding IsSnippetsTab, Mode=OneWay}"
                                  Command="{Binding SelectTabCommand}"
                                  CommandParameter="3" />
+                    <RadioButton Content="{DynamicResource Str_Nav_Stats}"
+                                 GroupName="SettingsNav"
+                                 Style="{StaticResource NavItemButtonStyle}"
+                                 IsChecked="{Binding IsStatsTab, Mode=OneWay}"
+                                 Command="{Binding SelectTabCommand}"
+                                 CommandParameter="4" />
                     <RadioButton Content="{DynamicResource Str_Nav_Sandbox}"
                                  GroupName="SettingsNav"
                                  Style="{StaticResource NavItemButtonStyle}"
                                  IsChecked="{Binding IsSandboxTab, Mode=OneWay}"
                                  Command="{Binding SelectTabCommand}"
-                                 CommandParameter="4" />
+                                 CommandParameter="5" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -1964,7 +1970,364 @@
                 </Grid>
             </Grid>
 
-            <!-- TAB 4: Thử gõ & Trợ giúp -->
+            <!-- TAB 4: Thống kê -->
+            <ScrollViewer Visibility="{Binding IsStatsTab, Converter={StaticResource BoolToVisibility}}"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="24,20">
+                <StackPanel MaxWidth="660" HorizontalAlignment="Stretch">
+                    <TextBlock Text="{DynamicResource Str_Stats_Heading}" Style="{StaticResource ImeHeadingTextStyle}" />
+                    <TextBlock Text="{DynamicResource Str_Stats_Subtitle}"
+                               Style="{StaticResource ImeSubTextStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,14" />
+
+                    <!-- Privacy Toggle & Actions Bar -->
+                    <Border Style="{StaticResource ImeCardBorderStyle}" Padding="14,10" Margin="0,0,0,14">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{DynamicResource Str_Stats_RefreshBtn}"
+                                        Command="{Binding TypingStats.RefreshCommand}"
+                                        Style="{StaticResource ImeSecondaryButtonStyle}"
+                                        Padding="12,5"
+                                        Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource Str_Stats_ResetBtn}"
+                                        Command="{Binding TypingStats.ResetStatsCommand}"
+                                        Style="{StaticResource ImeSecondaryButtonStyle}"
+                                        Padding="12,5" />
+                            </StackPanel>
+                            <CheckBox Content="{DynamicResource Str_Stats_EnableCheckbox}"
+                                      IsChecked="{Binding EnableTypingStats}"
+                                      Foreground="{DynamicResource ImeTextBrush}"
+                                      FontSize="13"
+                                      VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel DataContext="{Binding TypingStats}">
+                        <!-- 4 KPI Cards -->
+                        <UniformGrid Columns="4" Margin="0,0,0,14">
+                            <!-- KPI 1: Hanzi Today -->
+                            <Border Style="{StaticResource ImeCardBorderStyle}" Padding="12,11" Margin="0,0,6,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_KpiTodayTitle}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding TodayHanziText}"
+                                               FontSize="22"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource ImeAccentBrush}"
+                                               Margin="0,4,0,2" />
+                                    <TextBlock Text="{Binding TodaySubText}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource ImeSubTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- KPI 2: Average CPM -->
+                            <Border Style="{StaticResource ImeCardBorderStyle}" Padding="12,11" Margin="3,0,3,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_KpiCpmTitle}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,2">
+                                        <TextBlock Text="{Binding AverageCpmText}"
+                                                   FontSize="22"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource ImeTextBrush}"
+                                                   VerticalAlignment="Bottom" />
+                                        <TextBlock Text="{DynamicResource Str_Stats_KpiCpmUnit}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource ImeSubTextBrush}"
+                                                   VerticalAlignment="Bottom"
+                                                   Margin="4,0,0,3" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_KpiCpmSub}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource ImeSubTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- KPI 3: Active Streak -->
+                            <Border Style="{StaticResource ImeCardBorderStyle}" Padding="12,11" Margin="3,0,3,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_KpiStreakTitle}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding StreakText}"
+                                               FontSize="22"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource ImeTextBrush}"
+                                               Margin="0,4,0,2" />
+                                    <TextBlock Text="{Binding BestStreakText}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource ImeSubTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- KPI 4: 1st Candidate Hit Rate -->
+                            <Border Style="{StaticResource ImeCardBorderStyle}" Padding="12,11" Margin="6,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_KpiFirstHitTitle}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ImeMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding FirstHitRateText}"
+                                               FontSize="22"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource ImeAccentBrush}"
+                                               Margin="0,4,0,2" />
+                                    <TextBlock Text="{Binding FirstHitSubText}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource ImeSubTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Daily Bar Chart Card -->
+                        <Border Style="{StaticResource ImeCardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel LastChildFill="True" Margin="0,0,0,12">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{DynamicResource Str_Stats_Range7d}"
+                                                Command="{Binding SelectRangeCommand}"
+                                                CommandParameter="7"
+                                                Padding="10,4"
+                                                FontSize="12"
+                                                Margin="0,0,6,0">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ImeSecondaryButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Is7DaysSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <Button Content="{DynamicResource Str_Stats_Range30d}"
+                                                Command="{Binding SelectRangeCommand}"
+                                                CommandParameter="30"
+                                                Padding="10,4"
+                                                FontSize="12">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ImeSecondaryButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Is30DaysSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource ImeAccentSoftBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource ImeAccentBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ImeAccentBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ChartTitle}"
+                                               Style="{StaticResource ImeSectionTitleStyle}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+
+                                <ItemsControl ItemsSource="{Binding ChartBars}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2,0">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="116" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <Border Grid.Row="0"
+                                                        Height="{Binding BarHeight}"
+                                                        MaxWidth="28"
+                                                        VerticalAlignment="Bottom"
+                                                        CornerRadius="4,4,0,0"
+                                                        Background="{DynamicResource ImeAccentBrush}"
+                                                        ToolTip="{Binding TooltipText}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Opacity" Value="0.72" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                                                    <Setter Property="Opacity" Value="1.0" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Value}" Value="0">
+                                                                    <Setter Property="Opacity" Value="0.22" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                                <TextBlock Grid.Row="1"
+                                                           Text="{Binding ShortLabel}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource ImeMutedBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           Margin="0,5,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Two-Column Bottom Grid: Productivity Tools & Top 10 Phrases -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Card: Productivity Tools -->
+                            <Border Grid.Column="0" Style="{StaticResource ImeCardBorderStyle}" VerticalAlignment="Top">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_ToolsTitle}"
+                                               Style="{StaticResource ImeSectionTitleStyle}"
+                                               Margin="0,0,0,10" />
+
+                                    <Border Background="{DynamicResource ImeWindowBgBrush}"
+                                            BorderBrush="{DynamicResource ImeDividerBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10,8"
+                                            Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource Str_Stats_ToolsSnippetsLabel}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ImeTextBrush}" />
+                                            <TextBlock Text="{Binding SnippetsToolText}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource ImeAccentBrush}"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource ImeWindowBgBrush}"
+                                            BorderBrush="{DynamicResource ImeDividerBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10,8"
+                                            Margin="0,0,0,8">
+                                        <DockPanel LastChildFill="True">
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding HandwritingToolText}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ImeTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_Stats_ToolsHandwritingLabel}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource ImeSubTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource ImeWindowBgBrush}"
+                                            BorderBrush="{DynamicResource ImeDividerBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10,8">
+                                        <DockPanel LastChildFill="True">
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding VoiceToolText}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ImeTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_Stats_ToolsVoiceLabel}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource ImeSubTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Right Card: Top 10 Most Used Phrases -->
+                            <Border Grid.Column="2" Style="{StaticResource ImeCardBorderStyle}" VerticalAlignment="Top">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Stats_TopPhrasesTitle}"
+                                               Style="{StaticResource ImeSectionTitleStyle}"
+                                               Margin="0,0,0,10" />
+
+                                    <TextBlock Text="{DynamicResource Str_Stats_TopPhrasesEmpty}"
+                                               Visibility="{Binding HasNoTopPhrases, Converter={StaticResource BoolToVisibility}}"
+                                               Style="{StaticResource ImeSubTextStyle}"
+                                               TextWrapping="Wrap" />
+
+                                    <ItemsControl ItemsSource="{Binding TopPhrases}"
+                                                  Visibility="{Binding HasTopPhrases, Converter={StaticResource BoolToVisibility}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource ImeWindowBgBrush}"
+                                                        BorderBrush="{DynamicResource ImeDividerBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        Padding="9,5"
+                                                        Margin="0,0,0,5">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Border DockPanel.Dock="Right"
+                                                                Background="{DynamicResource ImeAccentSoftBrush}"
+                                                                CornerRadius="10"
+                                                                Padding="7,2"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding CountText}"
+                                                                       FontSize="11"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource ImeAccentBrush}" />
+                                                        </Border>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Rank, StringFormat=#{0}}"
+                                                                       FontSize="11.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource ImeMutedBrush}"
+                                                                       Width="24"
+                                                                       VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Phrase}"
+                                                                       FontFamily="{StaticResource ImeHanziFont}"
+                                                                       FontSize="14.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource ImeTextBrush}"
+                                                                       VerticalAlignment="Center"
+                                                                       Margin="0,0,8,0" />
+                                                            <TextBlock Text="{Binding PinyinPlain}"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource ImeAccentBrush}"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- TAB 5: Thử gõ & Trợ giúp -->
             <ScrollViewer Visibility="{Binding IsSandboxTab, Converter={StaticResource BoolToVisibility}}"
                           VerticalScrollBarVisibility="Auto"
                           Padding="24,20">

@@ -347,5 +347,38 @@
     <sys:String x:Key="Str_CatMgr_ErrDefaultProtected">Không thể đổi tên hoặc xóa nhóm mặc định "Chung".</sys:String>
     <sys:String x:Key="Str_CatMgr_ErrGenericFormat">Không thể thực hiện: {0}</sys:String>
 
+    <!-- Tab 4: Typing Analytics -->
+    <sys:String x:Key="Str_Nav_Stats">Thống kê</sys:String>
+    <sys:String x:Key="Str_Stats_Heading">Thống kê hiệu suất gõ phím</sys:String>
+    <sys:String x:Key="Str_Stats_Subtitle">100% lưu cục bộ trên máy (typing_stats.json) — không bao giờ lưu nội dung văn bản bạn gõ.</sys:String>
+    <sys:String x:Key="Str_Stats_EnableCheckbox">Bật thống kê hiệu suất gõ phím (100% cục bộ)</sys:String>
+    <sys:String x:Key="Str_Stats_RefreshBtn">Làm mới</sys:String>
+    <sys:String x:Key="Str_Stats_ResetBtn">Xóa thống kê</sys:String>
+    <sys:String x:Key="Str_Stats_Range7d">7 ngày</sys:String>
+    <sys:String x:Key="Str_Stats_Range30d">30 ngày</sys:String>
+    <sys:String x:Key="Str_Stats_KpiTodayTitle">Chữ Hán hôm nay</sys:String>
+    <sys:String x:Key="Str_Stats_KpiTodaySubFormat">7 ngày: {0:N0} · Tổng: {1:N0}</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmTitle">Tốc độ trung bình</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmUnit">chữ/phút</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmSub">Tính theo thời gian gõ thực tế</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakTitle">Chuỗi ngày liên tiếp</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakValueFormat">{0} ngày</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakBestFormat">Kỷ lục: {0} ngày</sys:String>
+    <sys:String x:Key="Str_Stats_KpiFirstHitTitle">Chọn ngay gợi ý #1</sys:String>
+    <sys:String x:Key="Str_Stats_KpiFirstHitSubFormat">Trên {0:N0} lượt chọn Pinyin</sys:String>
+    <sys:String x:Key="Str_Stats_ChartTitleFormat">Biểu đồ chữ Hán theo ngày ({0} ngày gần nhất)</sys:String>
+    <sys:String x:Key="Str_Stats_ChartTooltipFormat">{0}: {1:N0} chữ Hán</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsTitle">Hiệu quả công cụ hỗ trợ</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsSnippetsLabel">Đoạn mẫu (Snippets)</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsSnippetsValueFormat">{0:N0} lần · tiết kiệm {1:N0} ký tự</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsHandwritingLabel">Bảng viết tay offline</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsVoiceLabel">Giọng nói Whisper offline</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsCountFormat">{0:N0} lần</sys:String>
+    <sys:String x:Key="Str_Stats_TopPhrasesTitle">Top 10 cụm từ Hán hay dùng nhất</sys:String>
+    <sys:String x:Key="Str_Stats_TopPhrasesEmpty">Chưa có dữ liệu từ hay dùng — hãy gõ tiếng Trung để bộ gõ tự học.</sys:String>
+    <sys:String x:Key="Str_Stats_PhraseCountFormat">{0:N0}×</sys:String>
+    <sys:String x:Key="Str_Stats_ResetConfirmTitle">Xóa toàn bộ thống kê — Pinyin VG</sys:String>
+    <sys:String x:Key="Str_Stats_ResetConfirmBody">Bạn có chắc muốn xóa toàn bộ lịch sử thống kê gõ phím?&#10;(Từ điển cá nhân và kho đoạn mẫu vẫn được giữ nguyên.)</sys:String>
+
 </ResourceDictionary>
 

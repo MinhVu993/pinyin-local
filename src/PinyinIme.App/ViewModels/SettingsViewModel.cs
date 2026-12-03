@@ -20,7 +20,8 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         InputLanguageMode initialLanguage,
         IUserLexiconStore userLexicon,
         ISnippetStore? snippetStore = null,
-        IScriptConverter? scriptConverter = null)
+        IScriptConverter? scriptConverter = null,
+        ITypingStatsStore? typingStatsStore = null)
     {
         ArgumentNullException.ThrowIfNull(initialSettings);
         ArgumentNullException.ThrowIfNull(userLexicon);
@@ -32,6 +33,9 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         CustomDict = new CustomDictViewModel(userLexicon);
         Snippets = snippetStore is not null
             ? new SnippetsViewModel(snippetStore, scriptConverter ?? new ScriptConverter(), () => _settings.ScriptMode)
+            : null;
+        TypingStats = typingStatsStore is not null
+            ? new TypingStatsViewModel(typingStatsStore, userLexicon)
             : null;
         PreviewCandidate = new CandidateViewModel();
         PreviewCandidate.UpdateSamplePreview(_settings);
@@ -70,6 +74,8 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     public CustomDictViewModel CustomDict { get; }
 
     public SnippetsViewModel? Snippets { get; }
+
+    public TypingStatsViewModel? TypingStats { get; }
 
     public CandidateViewModel PreviewCandidate { get; }
 
@@ -124,14 +130,20 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         get => _selectedTabIndex;
         set
         {
-            var clamped = Math.Clamp(value, 0, 4);
+            var clamped = Math.Clamp(value, 0, 5);
             if (SetProperty(ref _selectedTabIndex, clamped))
             {
                 OnPropertyChanged(nameof(IsGeneralTab));
                 OnPropertyChanged(nameof(IsAppearanceTab));
                 OnPropertyChanged(nameof(IsCustomDictTab));
                 OnPropertyChanged(nameof(IsSnippetsTab));
+                OnPropertyChanged(nameof(IsStatsTab));
                 OnPropertyChanged(nameof(IsSandboxTab));
+
+                if (clamped == 4)
+                {
+                    TypingStats?.Refresh();
+                }
             }
         }
     }
@@ -140,7 +152,8 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     public bool IsAppearanceTab => _selectedTabIndex == 1;
     public bool IsCustomDictTab => _selectedTabIndex == 2;
     public bool IsSnippetsTab => _selectedTabIndex == 3;
-    public bool IsSandboxTab => _selectedTabIndex == 4;
+    public bool IsStatsTab => _selectedTabIndex == 4;
+    public bool IsSandboxTab => _selectedTabIndex == 5;
 
     public bool IsChineseActive => _languageMode == InputLanguageMode.Chinese;
 
@@ -206,6 +219,20 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
             if (_settings.EnableLearning != value)
             {
                 _settings.EnableLearning = value;
+                OnPropertyChanged();
+                NotifySettingsUpdated();
+            }
+        }
+    }
+
+    public bool EnableTypingStats
+    {
+        get => _settings.EnableTypingStats;
+        set
+        {
+            if (_settings.EnableTypingStats != value)
+            {
+                _settings.EnableTypingStats = value;
                 OnPropertyChanged();
                 NotifySettingsUpdated();
             }
@@ -505,6 +532,7 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsTraditional));
             OnPropertyChanged(nameof(ChinesePunctuation));
             OnPropertyChanged(nameof(EnableLearning));
+            OnPropertyChanged(nameof(EnableTypingStats));
             OnPropertyChanged(nameof(ShiftToggleEnabled));
             OnPropertyChanged(nameof(SnippetsInEnglishMode));
             OnPropertyChanged(nameof(StartWithWindows));
@@ -557,6 +585,7 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         PreviewCandidate.UpdateSamplePreview(_settings);
         CustomDict.RefreshLocalization();
         Snippets?.RefreshLocalization();
+        TypingStats?.RefreshLocalization();
     }
 
     private void OnLanguageChanged(UiLanguage _)

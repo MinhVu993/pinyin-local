@@ -347,5 +347,38 @@
     <sys:String x:Key="Str_CatMgr_ErrDefaultProtected">The default category "Chung" cannot be renamed or deleted.</sys:String>
     <sys:String x:Key="Str_CatMgr_ErrGenericFormat">Operation failed: {0}</sys:String>
 
+    <!-- Tab 4: Typing Analytics -->
+    <sys:String x:Key="Str_Nav_Stats">Statistics</sys:String>
+    <sys:String x:Key="Str_Stats_Heading">Typing Performance Analytics</sys:String>
+    <sys:String x:Key="Str_Stats_Subtitle">100% local on-device (typing_stats.json) — never stores any text you type.</sys:String>
+    <sys:String x:Key="Str_Stats_EnableCheckbox">Enable local typing analytics</sys:String>
+    <sys:String x:Key="Str_Stats_RefreshBtn">Refresh</sys:String>
+    <sys:String x:Key="Str_Stats_ResetBtn">Reset Stats</sys:String>
+    <sys:String x:Key="Str_Stats_Range7d">7 Days</sys:String>
+    <sys:String x:Key="Str_Stats_Range30d">30 Days</sys:String>
+    <sys:String x:Key="Str_Stats_KpiTodayTitle">Hanzi Today</sys:String>
+    <sys:String x:Key="Str_Stats_KpiTodaySubFormat">7d: {0:N0} · Total: {1:N0}</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmTitle">Average Speed</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmUnit">CPM</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmSub">Measured on active typing bursts</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakTitle">Active Streak</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakValueFormat">{0} days</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakBestFormat">Best: {0} days</sys:String>
+    <sys:String x:Key="Str_Stats_KpiFirstHitTitle">1st Candidate Hit</sys:String>
+    <sys:String x:Key="Str_Stats_KpiFirstHitSubFormat">Across {0:N0} Pinyin commits</sys:String>
+    <sys:String x:Key="Str_Stats_ChartTitleFormat">Daily Hanzi Chart (Last {0} Days)</sys:String>
+    <sys:String x:Key="Str_Stats_ChartTooltipFormat">{0}: {1:N0} Hanzi</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsTitle">Productivity Tools</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsSnippetsLabel">Snippets</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsSnippetsValueFormat">{0:N0} uses · {1:N0} chars saved</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsHandwritingLabel">Offline Handwriting</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsVoiceLabel">Offline Voice-to-Text</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsCountFormat">{0:N0} uses</sys:String>
+    <sys:String x:Key="Str_Stats_TopPhrasesTitle">Top 10 Most Used Phrases</sys:String>
+    <sys:String x:Key="Str_Stats_TopPhrasesEmpty">No learned phrases yet — start typing Chinese to populate.</sys:String>
+    <sys:String x:Key="Str_Stats_PhraseCountFormat">{0:N0}×</sys:String>
+    <sys:String x:Key="Str_Stats_ResetConfirmTitle">Reset Typing Analytics — Pinyin VG</sys:String>
+    <sys:String x:Key="Str_Stats_ResetConfirmBody">Are you sure you want to clear all typing statistics?&#10;(Your custom dictionary and snippets will remain intact.)</sys:String>
+
 </ResourceDictionary>
 

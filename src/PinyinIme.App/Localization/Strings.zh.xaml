@@ -347,5 +347,38 @@
     <sys:String x:Key="Str_CatMgr_ErrDefaultProtected">默认分组“Chung”不可重命名或删除。</sys:String>
     <sys:String x:Key="Str_CatMgr_ErrGenericFormat">操作失败：{0}</sys:String>
 
+    <!-- Tab 4: Typing Analytics -->
+    <sys:String x:Key="Str_Nav_Stats">输入统计</sys:String>
+    <sys:String x:Key="Str_Stats_Heading">输入效率统计</sys:String>
+    <sys:String x:Key="Str_Stats_Subtitle">100% 本地存储（typing_stats.json）— 绝不记录您输入的具体内容。</sys:String>
+    <sys:String x:Key="Str_Stats_EnableCheckbox">启用本地输入统计</sys:String>
+    <sys:String x:Key="Str_Stats_RefreshBtn">刷新</sys:String>
+    <sys:String x:Key="Str_Stats_ResetBtn">清除统计</sys:String>
+    <sys:String x:Key="Str_Stats_Range7d">近 7 天</sys:String>
+    <sys:String x:Key="Str_Stats_Range30d">近 30 天</sys:String>
+    <sys:String x:Key="Str_Stats_KpiTodayTitle">今日输入汉字</sys:String>
+    <sys:String x:Key="Str_Stats_KpiTodaySubFormat">7天：{0:N0} · 累计：{1:N0}</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmTitle">平均速度</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmUnit">字/分</sys:String>
+    <sys:String x:Key="Str_Stats_KpiCpmSub">按实际活跃输入时间计算</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakTitle">连续使用</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakValueFormat">{0} 天</sys:String>
+    <sys:String x:Key="Str_Stats_KpiStreakBestFormat">最高记录：{0} 天</sys:String>
+    <sys:String x:Key="Str_Stats_KpiFirstHitTitle">首选命中率</sys:String>
+    <sys:String x:Key="Str_Stats_KpiFirstHitSubFormat">共 {0:N0} 次拼音上屏</sys:String>
+    <sys:String x:Key="Str_Stats_ChartTitleFormat">每日汉字输入趋势（近 {0} 天）</sys:String>
+    <sys:String x:Key="Str_Stats_ChartTooltipFormat">{0}：{1:N0} 字</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsTitle">辅助工具统计</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsSnippetsLabel">快捷短语</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsSnippetsValueFormat">{0:N0} 次 · 节省 {1:N0} 字符</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsHandwritingLabel">离线手写板</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsVoiceLabel">离线语音输入</sys:String>
+    <sys:String x:Key="Str_Stats_ToolsCountFormat">{0:N0} 次</sys:String>
+    <sys:String x:Key="Str_Stats_TopPhrasesTitle">最常用前 10 词组</sys:String>
+    <sys:String x:Key="Str_Stats_TopPhrasesEmpty">暂无高频词数据 — 开始输入中文后将自动统计。</sys:String>
+    <sys:String x:Key="Str_Stats_PhraseCountFormat">{0:N0}次</sys:String>
+    <sys:String x:Key="Str_Stats_ResetConfirmTitle">清除输入统计 — Pinyin VG</sys:String>
+    <sys:String x:Key="Str_Stats_ResetConfirmBody">确定要清除所有输入统计数据吗？&#10;（自定义词库和快捷短语将保留不变。）</sys:String>
+
 </ResourceDictionary>
 

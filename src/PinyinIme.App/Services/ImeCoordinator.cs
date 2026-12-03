@@ -45,10 +45,18 @@ public sealed class ImeCoordinator : IDisposable
             SingleWriter = false
         });
 
+    private readonly Channel<Action<ITypingStatsStore>> _statsChannel =
+        Channel.CreateUnbounded<Action<ITypingStatsStore>>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = false
+        });
+
     private UserSettings _settings = new();
     private DictionaryRepository? _dictionary;
     private UserLexiconStore? _userLexicon;
     private JsonSnippetStore? _snippetStore;
+    private JsonTypingStatsStore? _typingStats;
     private ScriptConverter? _scriptConverter;
     private InputSession? _inputSession;
     private CandidateWindow? _candidateWindow;
@@ -66,11 +74,13 @@ public sealed class ImeCoordinator : IDisposable
     private IntPtr _lastExternalForegroundHwnd;
     private Task? _learningTask;
     private Task? _snippetUseTask;
+    private Task? _statsTask;
 
     private long _popupRenderSeq;
     private long _paletteCommitSeq;
     private bool _uipiHintShown;
     private bool _traditionalWarmupStarted;
+    private volatile bool _enableTypingStats = true;
     private volatile bool _disposed;
 
     public ImeCoordinator(
@@ -90,6 +100,7 @@ public sealed class ImeCoordinator : IDisposable
         var (loadedSettings, settingsRecovered, _) = _settingsStore.Load();
         _settings = loadedSettings;
         _settings.Clamp();
+        _enableTypingStats = _settings.EnableTypingStats;
 
         LocalizationManager.ApplyLanguage(_settings.UiLanguage);
         ThemeManager.ApplySkin(_settings.SkinId);
@@ -120,6 +131,7 @@ public sealed class ImeCoordinator : IDisposable
             _dictionary = new DictionaryRepository(dictPath);
             _userLexicon = new UserLexiconStore(userDbPath);
             _snippetStore = new JsonSnippetStore(JsonSnippetStore.DefaultFilePath);
+            _typingStats = new JsonTypingStatsStore(JsonTypingStatsStore.DefaultFilePath);
             _scriptConverter = new ScriptConverter();
 
             var candidateEngine = new CandidateEngine(_dictionary, _userLexicon, _scriptConverter);
@@ -139,6 +151,7 @@ public sealed class ImeCoordinator : IDisposable
 
             _learningTask = Task.Run(ConsumeLearningQueueAsync);
             _snippetUseTask = Task.Run(ConsumeSnippetUseQueueAsync);
+            _statsTask = Task.Run(ConsumeStatsQueueAsync);
 
             _candidateWindow = new CandidateWindow();
             var candidateHwnd = new WindowInteropHelper(_candidateWindow).EnsureHandle();
@@ -251,7 +264,8 @@ public sealed class ImeCoordinator : IDisposable
                 langSnapshot,
                 _userLexicon,
                 _snippetStore,
-                _scriptConverter);
+                _scriptConverter,
+                _typingStats);
             _settingsViewModel.SettingsChanged += OnSettingsChangedFromWindow;
             _settingsViewModel.OpenHandwritingRequested += ToggleHandwritingWindow;
             _settingsViewModel.OpenVoiceRequested += ToggleVoiceWindow;
@@ -333,7 +347,13 @@ public sealed class ImeCoordinator : IDisposable
         if (_handwritingWindow is null)
         {
             _handwritingWindow = new HandwritingWindow(RecognizeHandwritingStrokes);
-            _handwritingWindow.CharacterSelected += ch => CommitTextToTarget(ch);
+            _handwritingWindow.CharacterSelected += ch =>
+            {
+                CommitTextToTarget(ch);
+                var hanzi = JsonTypingStatsStore.CountHanziChars(ch);
+                var now = DateTimeOffset.Now;
+                EnqueueStat(store => store.RecordHandwritingCommit(hanzi, now));
+            };
         }
 
         _handwritingWindow.SyncPenColor();
@@ -397,7 +417,13 @@ public sealed class ImeCoordinator : IDisposable
                 initialModel,
                 initialAutoCommit);
 
-            _voiceWindow.TextRecognizedForInsert += text => CommitTextToTarget(text);
+            _voiceWindow.TextRecognizedForInsert += text =>
+            {
+                CommitTextToTarget(text);
+                var hanzi = JsonTypingStatsStore.CountHanziChars(text);
+                var now = DateTimeOffset.Now;
+                EnqueueStat(store => store.RecordVoiceCommit(hanzi, now));
+            };
             _voiceWindow.VoiceSettingsChanged += (model, autoCommit) =>
             {
                 UserSettings snapshot;
@@ -515,12 +541,13 @@ public sealed class ImeCoordinator : IDisposable
         }
 
         _snippetPaletteWindow?.Hide();
-        _ = CompleteSnippetCommitAfterFocusAsync(targetHwnd, entry.Id, expanded, commitSeq, focusRequested);
+        _ = CompleteSnippetCommitAfterFocusAsync(targetHwnd, entry.Id, entry.Trigger.Length + 1, expanded, commitSeq, focusRequested);
     }
 
     private async Task CompleteSnippetCommitAfterFocusAsync(
         IntPtr targetHwnd,
         string snippetId,
+        int triggerChars,
         ExpandedSnippet expanded,
         long commitSeq,
         bool focusRequested)
@@ -578,6 +605,9 @@ public sealed class ImeCoordinator : IDisposable
 
                 CommitTextToTarget(expanded.Text, expanded.CursorLeftSteps);
                 EnqueueSnippetUse(snippetId);
+                var expandedLen = expanded.Text.Length;
+                var now = DateTimeOffset.Now;
+                EnqueueStat(store => store.RecordSnippetCommit(expandedLen, triggerChars, now));
             }, DispatcherPriority.Send);
         }
         catch
@@ -711,6 +741,7 @@ public sealed class ImeCoordinator : IDisposable
 
         EnqueueLearnedItems(result.LearnedItems);
         EnqueueSnippetUse(result.UsedSnippetId);
+        RecordInputResultStats(result);
 
         if (!string.IsNullOrEmpty(result.CommitText) || result.CursorLeftSteps > 0)
         {
@@ -1066,6 +1097,7 @@ public sealed class ImeCoordinator : IDisposable
             updated.Clamp();
 
             _settings = updated.Clone();
+            _enableTypingStats = _settings.EnableTypingStats;
             _inputSession.UpdateSettings(_settings);
             lang = _inputSession.LanguageMode;
             settingsSnapshot = _settings.Clone();
@@ -1169,6 +1201,7 @@ public sealed class ImeCoordinator : IDisposable
     {
         EnqueueLearnedItems(result.LearnedItems);
         EnqueueSnippetUse(result.UsedSnippetId);
+        RecordInputResultStats(result);
 
         if (!string.IsNullOrEmpty(result.CommitText) || result.CursorLeftSteps > 0)
         {
@@ -1254,6 +1287,64 @@ public sealed class ImeCoordinator : IDisposable
                 catch
                 {
                     // Never crash background snippet usage consumer on transient I/O errors.
+                }
+            }
+        }
+        catch
+        {
+            // Channel completed or canceled during shutdown.
+        }
+    }
+
+    private void EnqueueStat(Action<ITypingStatsStore> action)
+    {
+        if (_disposed || !_enableTypingStats)
+        {
+            return;
+        }
+
+        _statsChannel.Writer.TryWrite(action);
+    }
+
+    private void RecordInputResultStats(InputResult result)
+    {
+        if (string.IsNullOrEmpty(result.CommitText))
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.Now;
+        if (!string.IsNullOrEmpty(result.UsedSnippetId))
+        {
+            var expandedLen = result.CommitText.Length;
+            EnqueueStat(store => store.RecordSnippetCommit(expandedLen, triggerChars: 3, now));
+            return;
+        }
+
+        var hanzi = JsonTypingStatsStore.CountHanziChars(result.CommitText);
+        if (hanzi > 0)
+        {
+            var isFirstCandidate = result.CommittedFirstCandidate;
+            EnqueueStat(store => store.RecordPinyinCommit(hanzi, keystrokes: hanzi * 2, isFirstCandidate, now));
+        }
+    }
+
+    private async Task ConsumeStatsQueueAsync()
+    {
+        try
+        {
+            await foreach (var action in _statsChannel.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                try
+                {
+                    if (_typingStats is not null)
+                    {
+                        action(_typingStats);
+                    }
+                }
+                catch
+                {
+                    // Never crash background stats consumer on transient I/O errors.
                 }
             }
         }
@@ -1362,9 +1453,10 @@ public sealed class ImeCoordinator : IDisposable
 
         _learningChannel.Writer.TryComplete();
         _snippetUseChannel.Writer.TryComplete();
+        _statsChannel.Writer.TryComplete();
         try
         {
-            var shutdownTasks = new List<Task>(2);
+            var shutdownTasks = new List<Task>(3);
             if (_learningTask is not null)
             {
                 shutdownTasks.Add(_learningTask);
@@ -1373,6 +1465,11 @@ public sealed class ImeCoordinator : IDisposable
             if (_snippetUseTask is not null)
             {
                 shutdownTasks.Add(_snippetUseTask);
+            }
+
+            if (_statsTask is not null)
+            {
+                shutdownTasks.Add(_statsTask);
             }
 
             if (shutdownTasks.Count > 0)
@@ -1452,6 +1549,9 @@ public sealed class ImeCoordinator : IDisposable
             _trayIcon.Dispose();
             _trayIcon = null;
         }
+
+        _typingStats?.Dispose();
+        _typingStats = null;
 
         _userLexicon?.Dispose();
         _userLexicon = null;
