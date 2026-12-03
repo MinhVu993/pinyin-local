@@ -14,6 +14,15 @@ public sealed class ScreenTextHoverReader
     private const int MaxTextChars = 400;
     private const int SentenceSplitThreshold = 80;
 
+    private static readonly HashSet<string> IgnoredElementNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Chrome Legacy Window",
+        "Intermediate D3D Window",
+        "Desktop",
+        "Program Manager",
+        "Taskbar"
+    };
+
     public (string Text, int AnchorIndex, bool IsSelection)? TryReadTextAtScreenPoint(int screenX, int screenY, IntPtr excludeHwnd)
     {
         try
@@ -40,6 +49,13 @@ public sealed class ScreenTextHoverReader
                 }
             }
 
+            // 1b. Check FocusedElement for an active text selection (helps when cursor is over a wrapper/Chromium host).
+            var focusedSelection = TryReadFocusedSelection(excludeHwnd);
+            if (focusedSelection.HasValue)
+            {
+                return focusedSelection;
+            }
+
             // 2. Fallback: ValuePattern (text boxes, address bars, legacy inputs).
             if (element.TryGetCurrentPattern(ValuePattern.Pattern, out var vpObj) && vpObj is ValuePattern valuePattern)
             {
@@ -52,7 +68,7 @@ public sealed class ScreenTextHoverReader
 
             // 3. Fallback: Element Name (labels, buttons, menu items, web links, list items).
             var name = Truncate(element.Current.Name, MaxTextChars);
-            if (HasTranslatableText(name))
+            if (!IgnoredElementNames.Contains(name) && HasTranslatableText(name))
             {
                 return (name, 0, false);
             }
@@ -63,6 +79,42 @@ public sealed class ScreenTextHoverReader
         {
             return null;
         }
+    }
+
+    private static (string Text, int AnchorIndex, bool IsSelection)? TryReadFocusedSelection(IntPtr excludeHwnd)
+    {
+        try
+        {
+            var focused = AutomationElement.FocusedElement;
+            if (focused is null)
+            {
+                return null;
+            }
+
+            if (excludeHwnd != IntPtr.Zero && focused.Current.NativeWindowHandle == excludeHwnd.ToInt32())
+            {
+                return null;
+            }
+
+            if (focused.TryGetCurrentPattern(TextPattern.Pattern, out var tpObj) && tpObj is TextPattern textPattern)
+            {
+                var selections = textPattern.GetSelection();
+                if (selections is not null && selections.Length > 0)
+                {
+                    var selected = Truncate(selections[0]?.GetText(MaxTextChars), MaxTextChars);
+                    if (HasTranslatableText(selected))
+                    {
+                        return (selected, 0, true);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore inaccessible focused elements.
+        }
+
+        return null;
     }
 
     private static (string Text, int AnchorIndex, bool IsSelection)? TryReadFromTextPattern(TextPattern textPattern, System.Windows.Point point)
