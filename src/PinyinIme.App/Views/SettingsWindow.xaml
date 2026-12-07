@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Str_Settings_Title}"
         Icon="pack://application:,,,/logo.ico"
-        Width="920"
-        Height="660"
-        MinWidth="780"
-        MinHeight="540"
+        Width="1080"
+        Height="720"
+        MinWidth="900"
+        MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource ImeWindowBgBrush}"
         Foreground="{DynamicResource ImeTextBrush}"
@@ -426,7 +426,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="215" />
+            <ColumnDefinition Width="230" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -542,7 +542,7 @@
             <ScrollViewer Visibility="{Binding IsGeneralTab, Converter={StaticResource BoolToVisibility}}"
                           VerticalScrollBarVisibility="Auto"
                           Padding="24,20">
-                <StackPanel MaxWidth="660" HorizontalAlignment="Stretch">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
                     <TextBlock Text="{DynamicResource Str_General_Heading}" Style="{StaticResource ImeHeadingTextStyle}" />
                     <TextBlock Text="{DynamicResource Str_General_Subtitle}"
                                Style="{StaticResource ImeSubTextStyle}"
@@ -628,7 +628,7 @@
                             <Grid Margin="0,0,0,12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
+                                    <ColumnDefinition Width="260" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                                     <TextBlock Text="{DynamicResource Str_General_SchemeTitle}" FontSize="13" FontWeight="SemiBold" />
@@ -845,7 +845,7 @@
             <ScrollViewer Visibility="{Binding IsAppearanceTab, Converter={StaticResource BoolToVisibility}}"
                           VerticalScrollBarVisibility="Auto"
                           Padding="24,20">
-                <StackPanel MaxWidth="660" HorizontalAlignment="Stretch">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
                     <TextBlock Text="{DynamicResource Str_Appearance_Heading}" Style="{StaticResource ImeHeadingTextStyle}" />
                     <TextBlock Text="{DynamicResource Str_Appearance_Subtitle}"
                                Style="{StaticResource ImeSubTextStyle}"
@@ -1995,7 +1995,7 @@
             <ScrollViewer Visibility="{Binding IsStatsTab, Converter={StaticResource BoolToVisibility}}"
                           VerticalScrollBarVisibility="Auto"
                           Padding="24,20">
-                <StackPanel MaxWidth="660" HorizontalAlignment="Stretch">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
                     <TextBlock Text="{DynamicResource Str_Stats_Heading}" Style="{StaticResource ImeHeadingTextStyle}" />
                     <TextBlock Text="{DynamicResource Str_Stats_Subtitle}"
                                Style="{StaticResource ImeSubTextStyle}"
@@ -2352,7 +2352,7 @@
             <ScrollViewer Visibility="{Binding IsSandboxTab, Converter={StaticResource BoolToVisibility}}"
                           VerticalScrollBarVisibility="Auto"
                           Padding="24,20">
-                <StackPanel MaxWidth="660" HorizontalAlignment="Stretch">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
                     <TextBlock Text="{DynamicResource Str_Sandbox_Heading}" Style="{StaticResource ImeHeadingTextStyle}" />
                     <TextBlock Text="{DynamicResource Str_Sandbox_Subtitle}"
                                Style="{StaticResource ImeSubTextStyle}"

@@ -63,6 +63,28 @@ public partial class SettingsWindow : Window
         base.OnClosed(e);
     }
 
+    private void OnNavSelectionChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton rb || rb.IsChecked != true)
+        {
+            return;
+        }
+
+        if (PanelGeneral is null || PanelAppearance is null || PanelCustomDict is null ||
+            PanelSnippets is null || PanelStats is null || PanelSandbox is null)
+        {
+            return;
+        }
+
+        var index = rb.Tag?.ToString();
+        PanelGeneral.IsVisible = index == "0";
+        PanelAppearance.IsVisible = index == "1";
+        PanelCustomDict.IsVisible = index == "2";
+        PanelSnippets.IsVisible = index == "3";
+        PanelStats.IsVisible = index == "4";
+        PanelSandbox.IsVisible = index == "5";
+    }
+
     private void BindSettingsToControls()
     {
         CmbUiLanguage.SelectedIndex = _settings.UiLanguage switch
@@ -1040,12 +1062,19 @@ public partial class SettingsWindow : Window
         {
             case UiLanguage.English:
                 Title = "Pinyin VG — Settings";
-                TabGeneral.Header = "General";
-                TabAppearance.Header = "Appearance";
-                TabCustomDict.Header = "Custom Dictionary";
-                TabSnippets.Header = "Snippets";
-                TabStats.Header = "Statistics";
-                TabSandbox.Header = "Typing Sandbox & Shortcuts";
+                LblAppSubtitle.Text = "Offline IME for Vietnamese users";
+                NavGeneral.Content = "General & Shortcuts";
+                NavAppearance.Content = "Appearance";
+                NavCustomDict.Content = "Custom Dictionary";
+                NavSnippets.Content = "Snippets";
+                NavStats.Content = "Statistics";
+                NavSandbox.Content = "Sandbox & Help";
+                LblGeneralHeading.Text = "General & Shortcuts";
+                LblAppearanceHeading.Text = "Appearance";
+                LblCustomDictHeading.Text = "Custom Dictionary";
+                LblSnippetsHeading.Text = "Snippets";
+                LblStatsHeading.Text = "Statistics";
+                LblSandboxHeading.Text = "Sandbox & Help";
                 LblQuickTools.Text = "Quick Tools (also available via IBus hotkeys)";
                 BtnLaunchHandwriting.Content = "Handwriting (Ctrl+Shift+H)";
                 BtnLaunchVoice.Content = "Voice-to-Text (Ctrl+Shift+V)";
@@ -1121,12 +1150,19 @@ public partial class SettingsWindow : Window
 
             case UiLanguage.Chinese:
                 Title = "Pinyin VG — 设置";
-                TabGeneral.Header = "常规";
-                TabAppearance.Header = "外观";
-                TabCustomDict.Header = "自定义词库";
-                TabSnippets.Header = "快捷短语";
-                TabStats.Header = "输入统计";
-                TabSandbox.Header = "打字测试与快捷键";
+                LblAppSubtitle.Text = "越南语用户离线拼音输入法";
+                NavGeneral.Content = "常规与快捷键";
+                NavAppearance.Content = "外观";
+                NavCustomDict.Content = "自定义词库";
+                NavSnippets.Content = "快捷短语";
+                NavStats.Content = "输入统计";
+                NavSandbox.Content = "打字测试与帮助";
+                LblGeneralHeading.Text = "常规与快捷键";
+                LblAppearanceHeading.Text = "外观";
+                LblCustomDictHeading.Text = "自定义词库";
+                LblSnippetsHeading.Text = "快捷短语";
+                LblStatsHeading.Text = "输入统计";
+                LblSandboxHeading.Text = "打字测试与帮助";
                 LblQuickTools.Text = "快捷工具（也可在 IBus 中通过快捷键呼出）";
                 BtnLaunchHandwriting.Content = "手写输入 (Ctrl+Shift+H)";
                 BtnLaunchVoice.Content = "离线语音 (Ctrl+Shift+V)";
@@ -1201,13 +1237,20 @@ public partial class SettingsWindow : Window
                 break;
 
             default:
-                Title = "Pinyin VG — Cài đặt";
-                TabGeneral.Header = "Chung";
-                TabAppearance.Header = "Giao diện";
-                TabCustomDict.Header = "Từ điển cá nhân";
-                TabSnippets.Header = "Snippets";
-                TabStats.Header = "Thống kê";
-                TabSandbox.Header = "Gõ thử & Phím tắt";
+                Title = "Pinyin VG — Cài đặt bộ gõ";
+                LblAppSubtitle.Text = "Bộ gõ offline cho người Việt";
+                NavGeneral.Content = "Chung & Phím tắt";
+                NavAppearance.Content = "Giao diện";
+                NavCustomDict.Content = "Từ điển cá nhân";
+                NavSnippets.Content = "Đoạn mẫu (Snippets)";
+                NavStats.Content = "Thống kê";
+                NavSandbox.Content = "Thử gõ & Trợ giúp";
+                LblGeneralHeading.Text = "Chung & Phím tắt";
+                LblAppearanceHeading.Text = "Giao diện";
+                LblCustomDictHeading.Text = "Từ điển cá nhân";
+                LblSnippetsHeading.Text = "Đoạn mẫu (Snippets)";
+                LblStatsHeading.Text = "Thống kê";
+                LblSandboxHeading.Text = "Thử gõ & Trợ giúp";
                 LblQuickTools.Text = "Công cụ nhanh (cũng có thể gọi bằng phím tắt trong IBus)";
                 BtnLaunchHandwriting.Content = "Viết tay (Ctrl+Shift+H)";
                 BtnLaunchVoice.Content = "Giọng nói (Ctrl+Shift+V)";

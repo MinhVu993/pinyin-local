@@ -74,70 +74,23 @@ public sealed class LinuxVoiceRecognitionService : IDisposable
         return File.Exists(path) && new FileInfo(path).Length > 10 * 1024 * 1024;
     }
 
-    public static async Task DownloadModelAsync(
+    public static Task DownloadModelAsync(
         VoiceModelSize size,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(ModelsDirectory);
         var targetPath = GetModelPath(size);
-        var tempPath = $"{targetPath}.{Guid.NewGuid():N}.tmp";
 
-        var ggmlType = size switch
+        if (IsModelDownloaded(size))
         {
-            VoiceModelSize.Tiny => GgmlType.Tiny,
-            VoiceModelSize.Small => GgmlType.Small,
-            _ => GgmlType.Base
-        };
-
-        var expectedBytes = size switch
-        {
-            VoiceModelSize.Tiny => 77_700_000L,
-            VoiceModelSize.Small => 487_600_000L,
-            _ => 147_950_000L
-        };
-
-        try
-        {
-            using var httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-            var downloader = new WhisperGgmlDownloader(httpClient);
-            await using var modelStream = await downloader
-                .GetGgmlModelAsync(ggmlType, QuantizationType.NoQuantization, cancellationToken)
-                .ConfigureAwait(false);
-            await using var fileStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-
-            var buffer = new byte[81920];
-            long totalRead = 0;
-            int read;
-            while ((read = await modelStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-            {
-                await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                totalRead += read;
-                progress?.Report(Math.Min(0.99, (double)totalRead / expectedBytes));
-            }
-
-            await fileStream.FlushAsync(cancellationToken).ConfigureAwait(false);
-            fileStream.Close();
-
-            File.Move(tempPath, targetPath, overwrite: true);
             progress?.Report(1.0);
+            return Task.CompletedTask;
         }
-        catch
-        {
-            try
-            {
-                if (File.Exists(tempPath))
-                {
-                    File.Delete(tempPath);
-                }
-            }
-            catch
-            {
-                // Ignore temp cleanup errors.
-            }
 
-            throw;
-        }
+        throw new InvalidOperationException(
+            $"Ứng dụng đang ở chế độ 100% offline (không tải qua mạng). " +
+            $"Vui lòng chép sẵn file mô hình Whisper vào đường dẫn:\n{targetPath}");
     }
 
     public static string? DetectRecorderTool()

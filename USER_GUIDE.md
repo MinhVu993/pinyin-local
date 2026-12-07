@@ -120,3 +120,4 @@ Mở tab **Thống kê** trong Cài đặt để theo dõi:
   Dịch nguyên câu cần kết nối Internet (tra từ điển đơn và Pinyin vẫn hoạt động 100% offline). Nếu mạng công ty chặn Google, app tự động chuyển sang máy chủ dự phòng.
 - **Linux không hiện Pinyin VG trong danh sách bộ gõ:**
   Chạy `ibus restart` trong Terminal, hoặc đăng xuất rồi đăng nhập lại phiên Desktop.
+

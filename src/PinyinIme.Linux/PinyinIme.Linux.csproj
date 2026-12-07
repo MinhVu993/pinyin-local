@@ -31,6 +31,7 @@
     <Content Include="..\..\data\pinyin_dict.db" Link="data\pinyin_dict.db" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\data\pinyin_dict.db')" />
     <Content Include="..\..\data\handwriting_strokes.bin" Link="data\handwriting_strokes.bin" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\data\handwriting_strokes.bin')" />
     <Content Include="..\PinyinIme.App\logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\PinyinIme.App\logo.png')" />
+    <AvaloniaResource Include="..\PinyinIme.App\logo.png" Link="Assets\logo.png" Condition="Exists('..\PinyinIme.App\logo.png')" />
   </ItemGroup>
 
 </Project>
